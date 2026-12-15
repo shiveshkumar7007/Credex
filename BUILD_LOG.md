@@ -1,0 +1,15 @@
+## Day 1 — 2026-12-15
+
+**Hours worked:** TODO: owner to fill
+**Shipped today:** Draft from pushed commits: repository ignore rules and npm workspaces; strict TypeScript, ESLint, and Prettier setup; Express health endpoint; React/Vite/Tailwind placeholder; Vitest setup and real tests; CI workflow; shared workload Zod schemas; local MongoDB Atlas connection; exact assignment-PDF ignore rule. Pricing files and pricing provenance test are still uncommitted pending owner spot-check.
+**Learned:** Draft — owner to edit in their own words.
+**Stuck on:** Draft — owner to edit in their own words.
+**Tomorrow:** Draft — owner to edit in their own words.
+
+### Assumptions
+
+- Repository name is Credex; product name remains undecided pending the owner's M9 choice.
+- MongoDB Atlas is the selected backend. The local `.env` is ignored and not committed.
+- A MongoDB credential was exposed in chat. The owner said they were rotating it in Atlas; rotation completion has not been verified here.
+- Pricing entries are drafts until the owner completes the requested live-page spot-check.
+- No cost engine, workload form, or AI intake is part of Day 1.
