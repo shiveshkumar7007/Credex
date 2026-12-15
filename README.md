@@ -42,4 +42,4 @@ The API health endpoint is `http://localhost:3000/api/health`; the Vite client p
 
 ## Current limits
 
-The workload form, cost engine, LLM intake, report storage, email capture, public report pages, and Open Graph image endpoint are not implemented yet. Pricing files are awaiting the owner's live spot-check and are not yet committed.
+The workload form, cost engine, LLM intake, report storage, email capture, public report pages, and Open Graph image endpoint are not implemented yet. Pricing entries were checked against official provider pages by the AI coding agent on 2026-12-15; the owner did not independently spot-check them, and prices may change.
