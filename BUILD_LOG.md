@@ -1,7 +1,7 @@
 ## Day 1 — 2026-12-15
 
 **Hours worked:** TODO: owner to fill
-**Shipped today:** Draft from pushed commits: repository ignore rules and npm workspaces; strict TypeScript, ESLint, and Prettier setup; Express health endpoint; React/Vite/Tailwind placeholder; Vitest setup and real tests; CI workflow; shared workload Zod schemas; local MongoDB Atlas connection; exact assignment-PDF ignore rule. Pricing files and pricing provenance test are still uncommitted pending owner spot-check.
+**Shipped today:** Draft from pushed commits: repository ignore rules and npm workspaces; strict TypeScript, ESLint, and Prettier setup; Express health endpoint; React/Vite/Tailwind placeholder; Vitest setup and real tests; CI workflow; shared workload Zod schemas; local MongoDB Atlas connection; exact assignment-PDF ignore rule; required documentation skeletons and README quick start; customer-interview questions and editable outreach templates. Pricing files and pricing provenance test are still uncommitted pending owner spot-check.
 **Learned:** Draft — owner to edit in their own words.
 **Stuck on:** Draft — owner to edit in their own words.
 **Tomorrow:** Draft — owner to edit in their own words.
