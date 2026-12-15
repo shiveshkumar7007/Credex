@@ -8,7 +8,7 @@
 
 ### Assumptions
 
-- Repository name is Credex; product name remains undecided pending the owner's M9 choice.
+- Product name is Credex, matching the repository name; selected on Day 1 after the owner delegated the choice.
 - MongoDB Atlas is the selected backend. The local `.env` is ignored and not committed.
 - A MongoDB credential was exposed in chat. The owner said they were rotating it in Atlas; rotation completion has not been verified here.
 - Pricing entries are drafts until the owner completes the requested live-page spot-check.

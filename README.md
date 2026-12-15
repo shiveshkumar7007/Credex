@@ -1,4 +1,4 @@
-# Credex — LLM Cost Optimizer (working title)
+# Credex — LLM Cost Optimizer
 
 Credex is an early-stage, free LLM cost optimizer for engineering teams that want to understand and compare their model spend. The Day 1 build provides the monorepo foundation, a server health endpoint, shared workload schemas, and a static placeholder; it does not yet calculate costs or accept workloads.
 
