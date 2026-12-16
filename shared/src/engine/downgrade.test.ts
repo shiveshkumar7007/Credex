@@ -164,4 +164,45 @@ describe('candidate selection, long-context, warnings, and presentation rounding
       UnknownModelError,
     )
   })
+
+  it('emits large-savings warning when optimisationSavings exceed 90 percent and omits it for a 30 percent case', () => {
+    const supportBot = calculateEngine([
+      makeLine({
+        provider: 'openai',
+        modelId: 'gpt-6.2-sol',
+        requestsPerMonth: 40_000,
+        averageInputTokens: 1_200,
+        averageOutputTokens: 350,
+        repeatedPrefixShare: 0.6,
+        batchableShare: 0.25,
+      }),
+    ])
+    const supportLine = supportBot.lines[0]!
+    expect(supportLine.optimisationSavings).toBeGreaterThan(supportLine.currentCost * 0.9)
+    const largeWarning = supportLine.warnings.find((w) => w.code === 'large-savings')
+    expect(largeWarning).toBeDefined()
+    expect(largeWarning?.message).toMatch(/quality evaluation/i)
+
+    // 30% optimisation savings case: gpt-6.2-sol restricted to openai, no routing, 60% batchable (60% * 50% = 30%).
+    const thirtyPercent = calculateEngine(
+      [
+        makeLine({
+          provider: 'openai',
+          modelId: 'gpt-6.2-sol',
+          batchableShare: 0.6,
+        }),
+      ],
+      {
+        ...DEFAULT_ENGINE_CONFIG,
+        restrictToProviders: ['openai'],
+        easyRequestShareByTask: {
+          ...DEFAULT_ENGINE_CONFIG.easyRequestShareByTask,
+          chat: 0,
+        },
+      },
+    )
+    const thirtyLine = thirtyPercent.lines[0]!
+    expect(thirtyLine.optimisationSavings / thirtyLine.currentCost).toBeCloseTo(0.3, 2)
+    expect(thirtyLine.warnings.some((w) => w.code === 'large-savings')).toBe(false)
+  })
 })

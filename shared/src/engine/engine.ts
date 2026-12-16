@@ -23,6 +23,7 @@ const TIER_RANK: Record<QualityTier, number> = {
 }
 
 const ALREADY_EFFICIENT_THRESHOLD = 0.05
+const LARGE_SAVINGS_WARNING_THRESHOLD = 0.9
 
 interface UnroundedLineCalculation {
   currentModelId: string
@@ -228,6 +229,14 @@ export function calculateEngineLineUnrounded(
 
   const state5 = Math.max(0, state4 * (1 - config.committedCapacityDiscount))
   const committedSaving = state4 - state5
+
+  const unroundedOptSavings = downgradeSaving + cachingSaving + batchSaving + routingSaving
+  if (state0 > 0 && unroundedOptSavings > state0 * LARGE_SAVINGS_WARNING_THRESHOLD) {
+    warnings.push({
+      code: 'large-savings',
+      message: `Estimated optimisation savings exceed 90% of current spend; these savings need a quality evaluation on your real prompts before migrating.`,
+    })
+  }
 
   const topOptions = getTopOptionsUnrounded(line, config)
 

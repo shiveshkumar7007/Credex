@@ -6,7 +6,8 @@ export interface LeverSavings {
   committedCapacity: number
 }
 
-export type EngineWarningCode = 'current-below-requirement' | 'long-context-applied'
+export type EngineWarningCode =
+  'current-below-requirement' | 'long-context-applied' | 'large-savings'
 
 export interface EngineWarning {
   code: EngineWarningCode

@@ -25,7 +25,11 @@ export const modelOptionSchema = z
   })
   .strict()
 
-export const engineWarningCodeSchema = z.enum(['current-below-requirement', 'long-context-applied'])
+export const engineWarningCodeSchema = z.enum([
+  'current-below-requirement',
+  'long-context-applied',
+  'large-savings',
+])
 
 export const engineWarningSchema = z
   .object({
