@@ -37,18 +37,25 @@ export function computePlainArithmeticHandChecks() {
   const jobCommitted = jobAfterBatch * 0.2
   const jobFinal = jobAfterBatch - jobCommitted
 
-  // 3. Frontier caching case: gpt-6.3-astra ($8/$40) -> deepseek-v4-pro ($0.66/$1.98, cache read $0.022, no write surcharge, no batch, no routing).
+  // 3. Frontier caching case (code-generation): gpt-6.3-astra ($8/$40) -> deepseek-v4-pro blended (peakShare = 35/168,
+  //    off-peak $0.66/$1.98/$0.022 -> blended $0.7975/$2.3925/$0.0265833333..., no write surcharge, no batch, no routing).
   //    40k req, 1,200 in, 350 out, 60% repeatedPrefixShare, 80% cacheHitRate.
+  const deepSeekMultiplier = 1 + 35 / 168
   const frontierCurrent =
     botRequests * botIn * (8 / 1_000_000) + botRequests * botOut * (40 / 1_000_000)
+  const deepSeekIn = 0.66 * deepSeekMultiplier
+  const deepSeekOut = 1.98 * deepSeekMultiplier
+  const deepSeekRead = 0.022 * deepSeekMultiplier
   const deepSeekList =
-    botRequests * botIn * (0.66 / 1_000_000) + botRequests * botOut * (1.98 / 1_000_000)
+    botRequests * botIn * (deepSeekIn / 1_000_000) +
+    botRequests * botOut * (deepSeekOut / 1_000_000)
   const frontierDowngrade = frontierCurrent - deepSeekList
   const repeatedTokens = botRequests * botIn * 0.6
   const hitTokens = repeatedTokens * 0.8
   const missTokens = repeatedTokens * 0.2
-  const normalRepeated = repeatedTokens * (0.66 / 1_000_000)
-  const afterCacheRepeated = hitTokens * (0.022 / 1_000_000) + missTokens * (0.66 / 1_000_000)
+  const normalRepeated = repeatedTokens * (deepSeekIn / 1_000_000)
+  const afterCacheRepeated =
+    hitTokens * (deepSeekRead / 1_000_000) + missTokens * (deepSeekIn / 1_000_000)
   const frontierCaching = normalRepeated - afterCacheRepeated
   const frontierAfterCaching = deepSeekList - frontierCaching
   const frontierCommitted = frontierAfterCaching * 0.2

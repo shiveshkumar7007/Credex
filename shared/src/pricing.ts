@@ -48,6 +48,7 @@ export interface ModelPricing {
    * Groq (https://console.groq.com/docs/batch), and DeepSeek do not stack batch and cache discounts.
    */
   stacksBatchWithCaching: boolean
+  hasPeakOffPeak?: boolean
   pricingNote?: string
   standard: TokenPrice
   promptCache?: PromptCachePrice
@@ -505,8 +506,9 @@ export const modelPricing = [
     modelId: 'deepseek-v4-pro',
     displayName: 'DeepSeek V4 Pro',
     stacksBatchWithCaching: false,
+    hasPeakOffPeak: true,
     pricingNote:
-      'Modeled at off-peak rates (50% of peak; peak hours 01:00-04:00 & 06:00-10:00 UTC Mon-Fri are 2x). DeepSeek lists only 2 active models and no separate Batch API.',
+      'Stores off-peak rates ($0.66/$1.98, cache read $0.022); peak is 2x during 01:00-04:00 & 06:00-10:00 UTC Mon-Fri. Engine blends at offPeak * (1 + peakShare) with default peakShare = 35/168. DeepSeek lists only 2 active models and no Batch API.',
     standard: {
       inputPerMillion: 0.66,
       outputPerMillion: 1.98,
@@ -524,8 +526,9 @@ export const modelPricing = [
     modelId: 'deepseek-flash',
     displayName: 'DeepSeek V4.1 Flash',
     stacksBatchWithCaching: false,
+    hasPeakOffPeak: true,
     pricingNote:
-      'Modeled at off-peak rates (50% of peak; peak hours 01:00-04:00 & 06:00-10:00 UTC Mon-Fri are 2x). DeepSeek lists only 2 active models and no separate Batch API.',
+      'Stores off-peak rates ($0.15/$0.60, cache read $0.003); peak is 2x during 01:00-04:00 & 06:00-10:00 UTC Mon-Fri. Engine blends at offPeak * (1 + peakShare) with default peakShare = 35/168. DeepSeek lists only 2 active models and no Batch API.',
     standard: {
       inputPerMillion: 0.15,
       outputPerMillion: 0.6,

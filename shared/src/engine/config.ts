@@ -23,6 +23,12 @@ export interface EngineConfig {
    * model if acceptable) are considered for recommendation, routing, and top options.
    */
   restrictToProviders: Provider[]
+  /**
+   * Fraction of UTC hours falling in DeepSeek's peak pricing window
+   * (01:00-04:00 and 06:00-10:00 UTC Monday-Friday = 7h * 5 / 168h = 35/168).
+   * Used to compute blended rates: offPeak * (1 + peakShare).
+   */
+  peakShare: number
 }
 
 export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
@@ -37,4 +43,5 @@ export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
     agentic: 0,
   },
   restrictToProviders: [],
+  peakShare: 35 / 168,
 }

@@ -13,10 +13,14 @@ const TIER_RANK: Record<QualityTier, number> = {
   small: 1,
 }
 
-export function costForModel(line: WorkloadLine, modelId: string): number {
+export function costForModel(
+  line: WorkloadLine,
+  modelId: string,
+  config: EngineConfig = DEFAULT_ENGINE_CONFIG,
+): number {
   const parsed = workloadLineSchema.parse(line)
   const model = getModelPricing(modelId)
-  const rates = resolveActiveModelRates(model, parsed.averageInputTokens)
+  const rates = resolveActiveModelRates(model, parsed.averageInputTokens, config)
 
   const inputCost =
     parsed.requestsPerMonth *
@@ -40,7 +44,7 @@ export function evaluateCandidateAfterCachingAndBatch(
   cachingSavings: number
   batchSavings: number
 } {
-  const listCost = costForModel(line, modelId)
+  const listCost = costForModel(line, modelId, config)
   const caching = calculateCachingLever(line, modelId, listCost, config)
   const batch = calculateBatchLever(line, modelId, caching.costAfterCaching, config)
 
@@ -66,7 +70,7 @@ export function downgradeLine(
 } {
   const parsed = workloadLineSchema.parse(line)
   const current = getModelPricing(parsed.modelId)
-  const currentListCost = costForModel(parsed, current.modelId)
+  const currentListCost = costForModel(parsed, current.modelId, config)
   const currentTier = getModelTier(current.modelId, parsed.taskType).tier
   const currentAcceptable = isTierAcceptable(
     currentTier,

@@ -10,7 +10,7 @@ Re-verified by the AI coding agent against official provider pages on 2026-12-17
 - **Anthropic:** 5-minute cache writes cost 1.25× standard input and replace standard input on misses. Message Batches (50% off) **stack** with prompt caching on a best-effort asynchronous basis.
 - **Google Gemini:** Updated from legacy Gemini 2.5 Pro/Flash to current Gemini 4 Carbon and Gemini 4 Hydrogen, retaining Gemini 2.5 Flash-Lite as the smallest active tier. Gemini 4 uses implicit caching (95% read discount, no storage fee; 1.25× cache writes scheduled for 2027-01-12). Gemini 2.5 Flash-Lite supports implicit/explicit caching (90% read discount; $1.00/1M tokens/hour explicit storage). Batch API (50% off) does not stack with caching.
 - **Mistral:** Batch API provides a flat 50% discount across models and does not stack with caching. Prompt caching bills cached input at 10% of standard input with no separate write charge.
-- **DeepSeek:** DeepSeek publishes only 2 active models (`deepseek-v4-pro` and `deepseek-flash`) and no Batch API. Modeled at off-peak rates (50% of peak; peak hours 01:00–04:00 and 06:00–10:00 UTC Mon–Fri are 2×). Cache misses pay standard input with no separate write surcharge.
+- **DeepSeek:** DeepSeek publishes only 2 active models (`deepseek-v4-pro` and `deepseek-flash`) and no Batch API. Peak hours (`01:00–04:00` and `06:00–10:00 UTC` Mon–Fri, `35 / 168` hours = `~20.83%`) are 2× off-peak rates; the engine computes blended rates as `off-peak × (1 + peakShare)` (`$0.7975`/`$2.3925` for V4 Pro and `$0.18125`/`$0.725` for Flash under `peakShare = 35/168`). Cache misses pay standard input with no separate write surcharge.
 - **Groq (Hosted Llama):** Uses current active Groq Llama models (`llama-3.3-70b-versatile`, `meta-llama/llama-4-scout-17b-16e-instruct`, `llama-3.1-8b-instant`). Batch API provides 50% off and does not stack with caching. Prompt caching on Groq is explicitly documented for GPT-OSS models; Llama-specific cache discounts remain `TODO: verify`.
 
 ## OpenAI
@@ -68,8 +68,8 @@ Re-verified by the AI coding agent against official provider pages on 2026-12-17
 
 ## DeepSeek
 
-- DeepSeek V4 Pro (`deepseek-v4-pro`, off-peak): input (cache miss) $0.66 / cache hit $0.022 / output $1.98 per 1M tokens (peak 2×) — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-17
-- DeepSeek V4.1 Flash (`deepseek-flash`, off-peak): input (cache miss) $0.15 / cache hit $0.003 / output $0.60 per 1M tokens (peak 2×) — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-17
+- DeepSeek V4 Pro (`deepseek-v4-pro`): off-peak cache-miss $0.66 / cache hit $0.022 / output $1.98; peak $1.32 / $0.044 / $3.96 per 1M tokens (engine blended at `peakShare = 35/168`: $0.7975 / $0.026583 / $2.3925) — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-17
+- DeepSeek V4.1 Flash (`deepseek-flash`): off-peak cache-miss $0.15 / cache hit $0.003 / output $0.60; peak $0.30 / $0.006 / $1.20 per 1M tokens (engine blended at `peakShare = 35/168`: $0.18125 / $0.003625 / $0.725) — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-17
 - Prompt caching write surcharge: not offered (misses pay standard cache-miss input rate) — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-17
 - Batch: not offered — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-17
 - Third tier: not offered (official pricing page lists only `deepseek-flash` and `deepseek-v4-pro`) — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-17

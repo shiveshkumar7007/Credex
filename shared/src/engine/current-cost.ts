@@ -1,3 +1,4 @@
+import { DEFAULT_ENGINE_CONFIG, type EngineConfig } from './config.js'
 import {
   modelPricing,
   type BatchPrice,
@@ -59,35 +60,79 @@ export function getModelPricing(modelId: string): ModelPricing {
   return pricing
 }
 
-export function resolveActiveModelRates(
+function applyPeakBlend(
+  rates: ActiveModelRates,
   pricing: ModelPricing,
-  averageInputTokens: number,
+  config: EngineConfig,
 ): ActiveModelRates {
-  const longContext = pricing.longContext
-  if (longContext && averageInputTokens > longContext.promptThresholdTokens) {
-    return {
-      standard: longContext.standard,
-      promptCache: longContext.promptCache ?? pricing.promptCache,
-      batch: longContext.batch ?? pricing.batch,
-      usedLongContext: true,
-      promptThresholdTokens: longContext.promptThresholdTokens,
-    }
+  if (!pricing.hasPeakOffPeak || config.peakShare === 0) {
+    return rates
   }
-
+  const multiplier = 1 + config.peakShare
   return {
-    standard: pricing.standard,
-    promptCache: pricing.promptCache,
-    batch: pricing.batch,
-    usedLongContext: false,
-    promptThresholdTokens: undefined,
+    ...rates,
+    standard: {
+      ...rates.standard,
+      inputPerMillion: rates.standard.inputPerMillion * multiplier,
+      outputPerMillion: rates.standard.outputPerMillion * multiplier,
+    },
+    promptCache: rates.promptCache
+      ? {
+          ...rates.promptCache,
+          readPerMillion:
+            rates.promptCache.readPerMillion === null
+              ? null
+              : rates.promptCache.readPerMillion * multiplier,
+          writePerMillion:
+            rates.promptCache.writePerMillion === null
+              ? null
+              : rates.promptCache.writePerMillion * multiplier,
+        }
+      : undefined,
+    batch: rates.batch
+      ? {
+          ...rates.batch,
+          inputPerMillion: rates.batch.inputPerMillion * multiplier,
+          outputPerMillion: rates.batch.outputPerMillion * multiplier,
+        }
+      : undefined,
   }
 }
 
-export function calculateCurrentCost(line: WorkloadLine): number {
+export function resolveActiveModelRates(
+  pricing: ModelPricing,
+  averageInputTokens: number,
+  config: EngineConfig = DEFAULT_ENGINE_CONFIG,
+): ActiveModelRates {
+  const longContext = pricing.longContext
+  const baseRates: ActiveModelRates =
+    longContext && averageInputTokens > longContext.promptThresholdTokens
+      ? {
+          standard: longContext.standard,
+          promptCache: longContext.promptCache ?? pricing.promptCache,
+          batch: longContext.batch ?? pricing.batch,
+          usedLongContext: true,
+          promptThresholdTokens: longContext.promptThresholdTokens,
+        }
+      : {
+          standard: pricing.standard,
+          promptCache: pricing.promptCache,
+          batch: pricing.batch,
+          usedLongContext: false,
+          promptThresholdTokens: undefined,
+        }
+
+  return applyPeakBlend(baseRates, pricing, config)
+}
+
+export function calculateCurrentCost(
+  line: WorkloadLine,
+  config: EngineConfig = DEFAULT_ENGINE_CONFIG,
+): number {
   assertProviderMatchesModel(line)
   const parsedLine = workloadLineSchema.parse(line)
   const pricing = getModelPricing(parsedLine.modelId)
-  const rates = resolveActiveModelRates(pricing, parsedLine.averageInputTokens)
+  const rates = resolveActiveModelRates(pricing, parsedLine.averageInputTokens, config)
 
   const inputCost =
     parsedLine.requestsPerMonth *

@@ -27,7 +27,7 @@ export function calculateBatchLever(
   }
 
   const model = getModelPricing(modelId)
-  const rates = resolveActiveModelRates(model, parsed.averageInputTokens)
+  const rates = resolveActiveModelRates(model, parsed.averageInputTokens, config)
   if (!rates.batch) {
     return { costAfterBatch: costAfterCaching, savings: 0 }
   }

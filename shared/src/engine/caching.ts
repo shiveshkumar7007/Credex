@@ -27,7 +27,7 @@ export function calculateCachingLever(
   }
 
   const model = getModelPricing(modelId)
-  const rates = resolveActiveModelRates(model, parsed.averageInputTokens)
+  const rates = resolveActiveModelRates(model, parsed.averageInputTokens, config)
   const cache = rates.promptCache
   if (!cache || cache.readPerMillion === null) {
     return { costAfterCaching: costBeforeCaching, savings: 0 }

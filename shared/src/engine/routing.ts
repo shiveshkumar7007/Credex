@@ -12,7 +12,7 @@ function evaluateCandidatePostBatchCost(
   config: EngineConfig,
 ): number {
   const pricing = getModelPricing(modelId)
-  const rates = resolveActiveModelRates(pricing, line.averageInputTokens)
+  const rates = resolveActiveModelRates(pricing, line.averageInputTokens, config)
   const listCost =
     line.requestsPerMonth * line.averageInputTokens * (rates.standard.inputPerMillion / 1_000_000) +
     line.requestsPerMonth * line.averageOutputTokens * (rates.standard.outputPerMillion / 1_000_000)

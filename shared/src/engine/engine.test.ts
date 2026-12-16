@@ -57,39 +57,39 @@ describe('cost engine exact behavior and invariants', () => {
     const recommendedTier = getModelTier(frontierResult.recommendedModelId, 'chat').tier
     expect(recommendedTier).toBe('frontier')
     expect(isTierAcceptable(recommendedTier, 'must-stay-frontier', 'chat')).toBe(true)
-    expect(frontierResult.recommendedModelId).toBe('deepseek-v4-pro')
+    // At blended peak/off-peak rates, mistral-large-4-0 ($63.00) beats deepseek-v4-pro ($71.78) for chat.
+    expect(frontierResult.recommendedModelId).toBe('mistral-large-4-0')
     expect(frontierResult.finalCost).toBeLessThan(frontierResult.currentCost)
 
-    // Already cheapest frontier model (deepseek-v4-pro) stays put and never upgrades.
+    // Already cheapest frontier model for chat (mistral-large-4-0) stays put and never upgrades.
     const alreadyFrontierCheapest = firstLine(
       calculateEngine([
         makeLine({
-          provider: 'deepseek',
-          modelId: 'deepseek-v4-pro',
+          provider: 'mistral',
+          modelId: 'mistral-large-4-0',
           qualityRequirement: 'must-stay-frontier',
         }),
       ]),
     )
-    expect(alreadyFrontierCheapest.recommendedModelId).toBe('deepseek-v4-pro')
+    expect(alreadyFrontierCheapest.recommendedModelId).toBe('mistral-large-4-0')
     expect(alreadyFrontierCheapest.savings.downgrade).toBe(0)
   })
 
   it('computes caching savings using the RECOMMENDED model prices rather than the replaced model', () => {
     // Original: gpt-6.3-astra ($8/M in, $10/M write, $0.40/M read) at 40k*1200*0.6 = 28.8M repeated tokens.
     // On Astra, caching would save 28.8 * (8 - (0.8*0.4 + 0.2*10)) = $163.584.
-    // For must-stay-frontier, engine recommends deepseek-v4-pro ($0.66/M in, no write surcharge, $0.022/M read).
-    // On DeepSeek V4 Pro, caching saves 28.8 * 0.8 * (0.66 - 0.022) = $14.69952 -> rounded $14.70 (NOT $163.58!).
-    const output = firstLine(
-      calculateEngine([
-        makeLine({
-          qualityRequirement: 'must-stay-frontier',
-          repeatedPrefixShare: 0.6,
-        }),
-      ]),
-    )
+    // For must-stay-frontier chat, engine recommends mistral-large-4-0 ($0.70/M in, no write surcharge, $0.07/M read).
+    // On Mistral Large 4, unrounded caching saves 28.8 * 0.8 * (0.70 - 0.07) = $14.5152 ($14.51 after largest-remainder cent allocation, NOT $163.58!).
+    const frontierLine = makeLine({
+      qualityRequirement: 'must-stay-frontier',
+      repeatedPrefixShare: 0.6,
+    })
+    const unrounded = calculateEngineLineUnrounded(frontierLine, DEFAULT_ENGINE_CONFIG)
+    const output = firstLine(calculateEngine([frontierLine]))
 
-    expect(output.recommendedModelId).toBe('deepseek-v4-pro')
-    expect(output.savings.caching).toBe(14.7)
+    expect(output.recommendedModelId).toBe('mistral-large-4-0')
+    expect(unrounded.savings.caching).toBeCloseTo(14.5152, 10)
+    expect(output.savings.caching).toBe(14.51)
   })
 
   it('fires routing on a mid-tier good-enough chat line and skips when frontier or already cheapest', () => {
@@ -131,21 +131,21 @@ describe('cost engine exact behavior and invariants', () => {
   })
 
   it('applies the 20 percent committed discount last to the exact post-routing remainder', () => {
-    // deepseek-v4-pro must-stay-frontier, 0 cache, 0 batch, 0 routing:
-    // list cost = 40k * 1200 * 0.66/1M + 40k * 350 * 1.98/1M = $31.68 + $27.72 = $59.40.
-    // 20% committed off $59.40 = $11.88 -> final $47.52.
+    // mistral-large-4-0 must-stay-frontier chat, 0 cache, 0 batch, 0 routing:
+    // list cost = 40k * 1200 * 0.70/1M + 40k * 350 * 2.10/1M = $33.60 + $29.40 = $63.00.
+    // 20% committed off $63.00 = $12.60 -> final $50.40.
     const output = firstLine(
       calculateEngine([
         makeLine({
-          provider: 'deepseek',
-          modelId: 'deepseek-v4-pro',
+          provider: 'mistral',
+          modelId: 'mistral-large-4-0',
           qualityRequirement: 'must-stay-frontier',
         }),
       ]),
     )
 
-    expect(output.savings.committedCapacity).toBe(11.88)
-    expect(output.finalCost).toBe(47.52)
+    expect(output.savings.committedCapacity).toBe(12.6)
+    expect(output.finalCost).toBe(50.4)
   })
 
   it('proves no double counting: combined savings < sum of independent single-lever savings on original model and reconciles unrounded to <1e-6', () => {
@@ -239,6 +239,39 @@ describe('cost engine exact behavior and invariants', () => {
     )
     expect(zeroSpendResult.alreadyEfficient).toBe(true)
     expect(zeroSpendResult.lowSavings).toBe(true)
+  })
+
+  it('prices DeepSeek at blended off-peak * (1 + peakShare) and shifts chat frontier pick to Mistral Large 4', () => {
+    // DeepSeek peak hours: 01:00-04:00 (3h) + 06:00-10:00 (4h) UTC Mon-Fri = 35h / 168h = 5/24 (~0.208333...).
+    // Blended deepseek-v4-pro (off-peak $0.66 in / $1.98 out):
+    //   input = $0.66 * (1 + 35/168) = $0.7975/M; output = $1.98 * (1 + 35/168) = $2.3925/M.
+    //   40k * 1200 * 0.7975/1M + 40k * 350 * 2.3925/1M = $38.28 + $33.495 = $71.775 (IEEE-754 float 71.77499999999999 -> $71.77).
+    // Since mistral-large-4-0 costs $63.00 (< $71.775) and is frontier for chat, chat frontier pick becomes mistral-large-4-0.
+    // For code-generation (where mistral-large-4-0 is mid), deepseek-v4-pro remains cheapest frontier at $71.775 -> $57.42 final.
+    const deepSeekInput = makeLine({
+      provider: 'deepseek',
+      modelId: 'deepseek-v4-pro',
+      taskType: 'code-generation',
+      qualityRequirement: 'must-stay-frontier',
+    })
+    const unroundedDeepSeek = calculateEngineLineUnrounded(deepSeekInput, DEFAULT_ENGINE_CONFIG)
+    expect(unroundedDeepSeek.currentCost).toBeCloseTo(71.775, 10)
+    expect(unroundedDeepSeek.finalCost).toBeCloseTo(57.42, 10)
+
+    const deepSeekCode = firstLine(calculateEngine([deepSeekInput]))
+    expect(deepSeekCode.currentCost).toBe(71.77)
+    expect(deepSeekCode.recommendedModelId).toBe('deepseek-v4-pro')
+    expect(deepSeekCode.finalCost).toBe(57.42)
+
+    const chatFrontier = firstLine(
+      calculateEngine([
+        makeLine({
+          qualityRequirement: 'must-stay-frontier',
+          taskType: 'chat',
+        }),
+      ]),
+    )
+    expect(chatFrontier.recommendedModelId).toBe('mistral-large-4-0')
   })
 
   it('rejects provider/model mismatches with ProviderModelMismatchError', () => {

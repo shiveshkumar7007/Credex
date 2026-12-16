@@ -159,7 +159,7 @@ export function calculateEngineLineUnrounded(
   config: EngineConfig = DEFAULT_ENGINE_CONFIG,
 ): UnroundedLineCalculation {
   const currentPricing = getModelPricing(line.modelId)
-  const currentRates = resolveActiveModelRates(currentPricing, line.averageInputTokens)
+  const currentRates = resolveActiveModelRates(currentPricing, line.averageInputTokens, config)
 
   if (line.requestsPerMonth === 0) {
     return {
@@ -174,10 +174,14 @@ export function calculateEngineLineUnrounded(
     }
   }
 
-  const state0 = costForModel(line, line.modelId)
+  const state0 = costForModel(line, line.modelId, config)
   const downgrade = downgradeLine(line, config)
   const recommendedPricing = getModelPricing(downgrade.recommendedModelId)
-  const recommendedRates = resolveActiveModelRates(recommendedPricing, line.averageInputTokens)
+  const recommendedRates = resolveActiveModelRates(
+    recommendedPricing,
+    line.averageInputTokens,
+    config,
+  )
 
   const warnings: EngineWarning[] = [...downgrade.warnings]
   if (currentRates.usedLongContext) {
@@ -192,7 +196,7 @@ export function calculateEngineLineUnrounded(
     })
   }
 
-  const chosenListCost = costForModel(line, downgrade.recommendedModelId)
+  const chosenListCost = costForModel(line, downgrade.recommendedModelId, config)
   let state1 = downgrade.costAfterDowngrade
   let downgradeSaving = state0 - state1
   let cachingSaving = 0
@@ -288,7 +292,7 @@ function getTopOptionsUnrounded(line: WorkloadLine, config: EngineConfig) {
 
   return acceptableModels
     .map((model) => {
-      const listCost = costForModel(line, model.modelId)
+      const listCost = costForModel(line, model.modelId, config)
       const caching = calculateCachingLever(line, model.modelId, listCost, config)
       const batch = calculateBatchLever(line, model.modelId, caching.costAfterCaching, config)
       const routing = calculateRoutingLever(line, model.modelId, batch.costAfterBatch, config)

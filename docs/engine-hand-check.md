@@ -46,22 +46,22 @@ Assumptions:
 - Routing saving: `$0.00` (already `small`)
 - Committed capacity (20% off `$3.30`): `$0.66` → final `$2.64`
 
-## Hand-check 3: `must-stay-frontier` caching (`deepseek-v4-pro`)
+## Hand-check 3: `must-stay-frontier` caching (`deepseek-v4-pro`, `code-generation`, blended peak/off-peak)
 
 Assumptions:
 
-- Current model: `gpt-6.3-astra` ($8.00/1M input, $40.00/1M output), 40,000 requests, 1,200 in / 350 out, `repeatedPrefixShare = 0.6`, `batchableShare = 0`
-- Chosen frontier candidate: `deepseek-v4-pro` ($0.66/1M input, $1.98/1M output, $0.022/1M cache read, no separate write surcharge, no batch)
+- Current model: `gpt-6.3-astra` ($8.00/1M input, $40.00/1M output), 40,000 requests, 1,200 in / 350 out, `taskType = code-generation`, `repeatedPrefixShare = 0.6`, `batchableShare = 0`
+- Chosen frontier candidate: `deepseek-v4-pro` (off-peak $0.66/1M in, $1.98/1M out, $0.022/1M cache read; peak is 2× for `35/168` UTC hours, so blended multiplier = `1 + 35/168 = 29/24`: `$0.7975` in, `$2.3925` out, `$0.0265833333...` cache read; no separate write surcharge, no batch)
 
 ### Arithmetic
 
 - Current: `$384.00 + $560.00 = $944.00`
-- Candidate list (`deepseek-v4-pro`): `$31.68 + $27.72 = $59.40` (downgrade saves `$884.60`)
+- Candidate list (`deepseek-v4-pro` blended): `48 × $0.7975 + 14 × $2.3925 = $38.28 + $33.495 = $71.775` (downgrade saves `$872.225`)
 - Repeated tokens: `40,000 × 1,200 × 0.6 = 28.8M`
-- Standard repeated input cost: `28.8 × $0.66 = $19.008`
-- Cache cost (80% hits @ `$0.022` + 20% misses @ `$0.66`): `23.04 × $0.022 + 5.76 × $0.66 = $0.50688 + $3.8016 = $4.30848`
-- Caching saving: `$19.008 - $4.30848 = $14.69952` (rounded `$14.70`) → `$44.70048`
-- Committed capacity (20% off `$44.70048`): `$8.940096` → final `$35.760384` (rounded `$35.76`)
+- Standard repeated input cost: `28.8 × $0.7975 = $22.968`
+- Cache cost (80% hits @ `$0.0265833333...` + 20% misses @ `$0.7975`): `23.04 × $0.0265833333... + 5.76 × $0.7975 = $0.61248 + $4.5936 = $5.20608`
+- Caching saving: `$22.968 - $5.20608 = $17.76192` (rounded `$17.76`) → `$54.01308`
+- Committed capacity (20% off `$54.01308`): `$10.802616` → final `$43.210464` (rounded `$43.21`)
 
 ## Hand-check 4: cache-miss write replacement + non-stacking batch (`gpt-6.2-sol`)
 
