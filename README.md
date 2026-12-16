@@ -51,4 +51,12 @@ The API health endpoint is `http://localhost:3000/api/health`; the Vite client p
 
 ## Current limits
 
-The workload form, cost engine, LLM intake, report storage, email capture, public report pages, and Open Graph image endpoint are not implemented yet. Pricing entries were checked against official provider pages by the AI coding agent on 2026-12-15; the owner did not independently spot-check them, and prices may change.
+The workload form, cost engine, LLM intake, report storage, email capture, public report pages, and Open Graph image endpoint are not implemented yet. Pricing entries were checked against official provider pages by the AI coding agent on 2026-12-15 and rechecked on 2026-12-16; the owner did not independently spot-check them, unresolved fields are marked TODO, and prices may change.
+
+## Decisions
+
+- Database choice: Neon Postgres replaced MongoDB Atlas after the owner supplied a Neon URI; it is a real managed backend and fits server-side SQL/report storage.
+- Shared engine location: `/shared` keeps deterministic pricing and tier logic usable by client and server with no LLM in arithmetic.
+- Lever order: downgrade, caching, batch, routing, then 20% committed capacity. Each later saving is marginal on the remaining spend.
+- Deployment approach: Express serves both `/api` and the built Vite app under one Render web service.
+- Verification policy: official provider URLs and checked dates are source metadata; unknown cache/batch values remain TODO rather than guesses.

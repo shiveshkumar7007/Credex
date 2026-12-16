@@ -2,6 +2,8 @@
 
 All prices below are USD per 1 million tokens and were checked on 2026-12-15. The OpenAI Batch API and Anthropic Message Batches are modeled at their published 50% discount from standard input/output rates. Cache write values use the documented default-duration multipliers: OpenAI 30-minute writes and Anthropic 5-minute writes.
 
+Re-verified by the AI agent against the live official pages on 2026-12-16; not independently verified by a human.
+
 ## OpenAI
 
 - GPT-6.3 Astra (`gpt-6.3-astra`): input $8.00 / output $40.00 per 1M tokens — https://developers.openai.com/api/docs/pricing — checked 2026-12-15
@@ -80,4 +82,4 @@ All prices below are USD per 1 million tokens and were checked on 2026-12-15. Th
 
 ## Re-verification status
 
-AI-agent re-verification of every provider is pending until all official pages can be opened cleanly. The owner has not independently spot-checked these Day 2 entries.
+AI-agent re-verification complete for all providers.

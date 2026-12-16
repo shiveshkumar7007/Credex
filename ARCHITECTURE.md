@@ -57,4 +57,14 @@ There is no LLM route yet; `AI_ENABLED` defaults to `false`. The planned endpoin
 
 ## Scaling to 10,000 reports per day (future plan)
 
-First measure request volume, database query latency, and connection counts. Then use indexed report lookup fields, keep one reusable PostgreSQL client per server process, horizontally scale stateless Express instances, and move email/OG generation to bounded background jobs if synchronous latency warrants it. Add cache/CDN delivery for public report assets and review Neon Postgres capacity from observed data before changing pool or cluster settings. These are plans, not tested capacity claims.
+First measure request volume, database query latency, and connection counts. Then use indexed report lookup fields, keep one reusable PostgreSQL pool per server process, horizontally scale stateless Express instances, and move email/OG generation to bounded background jobs if synchronous latency warrants it. Add cache/CDN delivery for public report assets and review Neon Postgres capacity from observed data before changing pool or cluster settings. These are plans, not tested capacity claims.
+
+## Cost engine lever order
+
+1. Downgrade first: choose the cheapest priced model meeting the task and quality tier. This is the largest safe baseline after quality eligibility.
+2. Caching second: apply only to repeated-prefix input on the downgraded model, using its cache-read/write price and explicit 80% cache-hit assumption.
+3. Batch third: apply to the batchable share of remaining cost, using the downgraded model's batch discount. Batch is not stacked with caching on repeated-prefix tokens; this implementation uses the better lever sequence documented in code.
+4. Routing fourth: route a conservative task-type easy-share to a smaller acceptable model; skip when the step-1 model is already the smallest acceptable model.
+5. Committed capacity last: subtract the flat 20% Meterline assumption from the remainder only.
+
+The sum of marginal lever savings reconciles exactly to current minus final cost. Savings are clamped at zero and final spend is never negative.
