@@ -13,7 +13,7 @@ const taskTypes: readonly TaskType[] = [
 ]
 
 describe('model tiers', () => {
-  it('gives every priced model a non-pricing-only sourced tier for every task type', () => {
+  it('gives every priced model a specific non-index, non-pricing model or lifecycle URL per task type', () => {
     for (const model of modelPricing) {
       const placements = modelTierPlacements[model.modelId]
       expect(placements, `missing tier map for ${model.modelId}`).toBeDefined()
@@ -26,7 +26,10 @@ describe('model tiers', () => {
         expect(['frontier', 'mid', 'small']).toContain(placement.tier)
         const parsedUrl = new URL(placement.sourceUrl)
         expect(parsedUrl.protocol).toBe('https:')
-        expect(parsedUrl.pathname).not.toMatch(/\/pricing\/?$/)
+        const trimmedPath = parsedUrl.pathname.replace(/\/+$/, '')
+        expect(trimmedPath.length).toBeGreaterThan(1)
+        expect(trimmedPath).not.toMatch(/\/models$/)
+        expect(trimmedPath).not.toMatch(/\/pricing$/)
         expect(placement.checkedOn).toBe('2026-12-17')
         expect(placement.judgmentNote.length).toBeGreaterThan(0)
       }
