@@ -56,4 +56,51 @@ describe('calculateCachingLever', () => {
     expect(result.savings).toBe(0)
     expect(result.costAfterCaching).toBe(7)
   })
+
+  it('subtracts explicit cache storage cost over assumed monthly hours (hand-calculated)', () => {
+    // Model: gemini-2.5-flash-lite ($0.10/M in, $0.01/M read, no write surcharge, $1.00/M/hr storage).
+    // Workload: 1,000,000 reqs * 1,000 in * 0 out, repeatedPrefixShare = 0.5 -> list cost = $100.00.
+    // Token savings: 500M repeated tokens -> 400M hits ($4.00) + 100M misses ($10.00) = $14.00 vs $50.00 = $36.00.
+    // Explicit storage for 1 stored prefix of 500 tokens (0.0005M) over 720 hours:
+    //   0.0005 * $1.00 * 720 = $0.36.
+    // Net savings = $36.00 - $0.36 = $35.64 -> cost after caching = $64.36.
+    const result = calculateCachingLever(
+      makeLine({
+        provider: 'google',
+        modelId: 'gemini-2.5-flash-lite',
+        requestsPerMonth: 1_000_000,
+        averageInputTokens: 1_000,
+        averageOutputTokens: 0,
+        repeatedPrefixShare: 0.5,
+      }),
+      'gemini-2.5-flash-lite',
+      100,
+      DEFAULT_ENGINE_CONFIG,
+    )
+
+    expect(result.savings).toBeCloseTo(35.64, 10)
+    expect(result.costAfterCaching).toBeCloseTo(64.36, 10)
+  })
+
+  it('skips explicit caching (0 savings) when storage cost exceeds token read savings', () => {
+    // 100 reqs * 100,000 in * 0.5 prefix = 5M repeated tokens ($1.00 list total).
+    // Gross read savings = 5M * 0.8 * ($0.10 - $0.01)/1M = $0.36.
+    // Storage for 50,000 prefix tokens (0.05M) over 720h = 0.05 * $1.00 * 720 = $36.00 > $0.36 -> skip (0 savings).
+    const result = calculateCachingLever(
+      makeLine({
+        provider: 'google',
+        modelId: 'gemini-2.5-flash-lite',
+        requestsPerMonth: 100,
+        averageInputTokens: 100_000,
+        averageOutputTokens: 0,
+        repeatedPrefixShare: 0.5,
+      }),
+      'gemini-2.5-flash-lite',
+      1,
+      DEFAULT_ENGINE_CONFIG,
+    )
+
+    expect(result.savings).toBe(0)
+    expect(result.costAfterCaching).toBe(1)
+  })
 })

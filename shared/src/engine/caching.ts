@@ -43,8 +43,16 @@ export function calculateCachingLever(
   // Cache misses pay the write rate INSTEAD of standard input where a write rate exists.
   const missRatePerMillion = cache.writePerMillion ?? rates.standard.inputPerMillion
   const cacheMissCost = cacheMissTokens * (missRatePerMillion / 1_000_000)
+  const storageRatePerMillionPerHour = cache.cacheStoragePerMillionPerHour ?? 0
+  const storedPrefixTokens = parsed.averageInputTokens * parsed.repeatedPrefixShare
+  const explicitStorageCost =
+    parsed.requestsPerMonth > 0 && storageRatePerMillionPerHour > 0
+      ? (storedPrefixTokens / 1_000_000) *
+        storageRatePerMillionPerHour *
+        config.cacheStorageHoursPerMonth
+      : 0
 
-  const newRepeatedInputCost = cacheHitCost + cacheMissCost
+  const newRepeatedInputCost = cacheHitCost + cacheMissCost + explicitStorageCost
   const savings = Math.max(0, normalRepeatedInputCost - newRepeatedInputCost)
   const costAfterCaching = Math.max(0, costBeforeCaching - savings)
 

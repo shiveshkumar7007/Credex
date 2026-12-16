@@ -29,6 +29,12 @@ export interface EngineConfig {
    * Used to compute blended rates: offPeak * (1 + peakShare).
    */
   peakShare: number
+  /**
+   * Assumed hours per month an explicit prompt cache stays warm on providers
+   * that bill per-hour storage (`cacheStoragePerMillionPerHour`), defaulting
+   * to 720 (30 days * 24 hours) for one continuously stored repeated prefix.
+   */
+  cacheStorageHoursPerMonth: number
 }
 
 export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
@@ -44,4 +50,5 @@ export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
   },
   restrictToProviders: [],
   peakShare: 35 / 168,
+  cacheStorageHoursPerMonth: 720,
 }
