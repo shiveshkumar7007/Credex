@@ -1,67 +1,145 @@
+import { calculateBatchLever } from './batch.js'
+import { calculateCachingLever } from './caching.js'
+import { DEFAULT_ENGINE_CONFIG, type EngineConfig } from './config.js'
+import { getModelPricing, resolveActiveModelRates } from './current-cost.js'
+import type { EngineWarning } from './types.js'
 import { modelPricing } from '../pricing.js'
-import { getModelTier } from '../tiers.js'
+import { getModelTier, isTierAcceptable, type QualityTier } from '../tiers.js'
 import { workloadLineSchema, type WorkloadLine } from '../workload.js'
+
+const TIER_RANK: Record<QualityTier, number> = {
+  frontier: 3,
+  mid: 2,
+  small: 1,
+}
 
 export function costForModel(line: WorkloadLine, modelId: string): number {
   const parsed = workloadLineSchema.parse(line)
-  const model = modelPricing.find((candidate) => candidate.modelId === modelId)
-  if (!model) {
-    throw new Error(`Unknown model: ${modelId}`)
-  }
+  const model = getModelPricing(modelId)
+  const rates = resolveActiveModelRates(model, parsed.averageInputTokens)
 
   const inputCost =
     parsed.requestsPerMonth *
     parsed.averageInputTokens *
-    (model.standard.inputPerMillion / 1_000_000)
+    (rates.standard.inputPerMillion / 1_000_000)
   const outputCost =
     parsed.requestsPerMonth *
     parsed.averageOutputTokens *
-    (model.standard.outputPerMillion / 1_000_000)
-  return Number((inputCost + outputCost).toFixed(10))
+    (rates.standard.outputPerMillion / 1_000_000)
+  return inputCost + outputCost
 }
 
-export function downgradeLine(line: WorkloadLine): {
+export function evaluateCandidateAfterCachingAndBatch(
+  line: WorkloadLine,
+  modelId: string,
+  config: EngineConfig = DEFAULT_ENGINE_CONFIG,
+): {
+  listCost: number
+  costAfterCaching: number
+  costAfterBatch: number
+  cachingSavings: number
+  batchSavings: number
+} {
+  const listCost = costForModel(line, modelId)
+  const caching = calculateCachingLever(line, modelId, listCost, config)
+  const batch = calculateBatchLever(line, modelId, caching.costAfterCaching, config)
+
+  return {
+    listCost,
+    costAfterCaching: caching.costAfterCaching,
+    costAfterBatch: batch.costAfterBatch,
+    cachingSavings: caching.savings,
+    batchSavings: batch.savings,
+  }
+}
+
+export function downgradeLine(
+  line: WorkloadLine,
+  config: EngineConfig = DEFAULT_ENGINE_CONFIG,
+): {
   recommendedModelId: string
+  currentListCost: number
   costAfterDowngrade: number
   savings: number
+  currentBelowRequirement: boolean
+  warnings: EngineWarning[]
 } {
   const parsed = workloadLineSchema.parse(line)
-  const current = modelPricing.find((model) => model.modelId === parsed.modelId)
-  if (!current) {
-    throw new Error(`Unknown model: ${parsed.modelId}`)
+  const current = getModelPricing(parsed.modelId)
+  const currentListCost = costForModel(parsed, current.modelId)
+  const currentTier = getModelTier(current.modelId, parsed.taskType).tier
+  const currentAcceptable = isTierAcceptable(
+    currentTier,
+    parsed.qualityRequirement,
+    parsed.taskType,
+  )
+  const warnings: EngineWarning[] = []
+
+  if (!currentAcceptable) {
+    warnings.push({
+      code: 'current-below-requirement',
+      message: `${current.displayName} (${currentTier}) is below the ${parsed.qualityRequirement} requirement for ${parsed.taskType}; keeping current model with $0 downgrade savings to avoid recommending a pricier upgrade.`,
+    })
+    return {
+      recommendedModelId: current.modelId,
+      currentListCost,
+      costAfterDowngrade: currentListCost,
+      savings: 0,
+      currentBelowRequirement: true,
+      warnings,
+    }
   }
 
-  const candidates = modelPricing.filter((model) => {
+  const acceptableCandidates = modelPricing.filter((model) => {
     const tier = getModelTier(model.modelId, parsed.taskType).tier
-
-    if (parsed.qualityRequirement === 'must-stay-frontier') {
-      return tier === 'frontier'
-    }
-    if (parsed.qualityRequirement === 'good-enough') {
-      return tier === 'frontier' || tier === 'mid'
-    }
-
-    if (parsed.taskType === 'code-generation' || parsed.taskType === 'agentic') {
-      return tier === 'frontier' || tier === 'mid'
-    }
-    return true
+    return isTierAcceptable(tier, parsed.qualityRequirement, parsed.taskType)
   })
 
-  if (candidates.length === 0) {
+  const ranked = acceptableCandidates
+    .map((model) => {
+      const evaluated = evaluateCandidateAfterCachingAndBatch(parsed, model.modelId, config)
+      const tier = getModelTier(model.modelId, parsed.taskType).tier
+      return {
+        modelId: model.modelId,
+        tier,
+        listCost: evaluated.listCost,
+        postBatchCost: evaluated.costAfterBatch,
+      }
+    })
+    .sort((left, right) => {
+      const costDiff = left.postBatchCost - right.postBatchCost
+      if (Math.abs(costDiff) > 1e-12) {
+        return costDiff
+      }
+      // Tie-break 1: prefer the current model.
+      if (left.modelId === current.modelId && right.modelId !== current.modelId) {
+        return -1
+      }
+      if (right.modelId === current.modelId && left.modelId !== current.modelId) {
+        return 1
+      }
+      // Tie-break 2: prefer the higher quality tier.
+      const tierDiff = TIER_RANK[right.tier] - TIER_RANK[left.tier]
+      if (tierDiff !== 0) {
+        return tierDiff
+      }
+      return left.modelId.localeCompare(right.modelId)
+    })
+
+  const chosen = ranked[0]
+  if (!chosen) {
     throw new Error(`No acceptable model tier for ${parsed.taskType}`)
   }
 
-  const currentCost = costForModel(parsed, parsed.modelId)
-  const cheapest = candidates
-    .map((model) => ({ modelId: model.modelId, cost: costForModel(parsed, model.modelId) }))
-    .sort((left, right) => left.cost - right.cost)[0]
+  const costAfterDowngrade = Math.min(currentListCost, chosen.listCost)
+  const savings = currentListCost - costAfterDowngrade
 
-  if (!cheapest) {
-    throw new Error(`No candidate model for ${parsed.taskType}`)
+  return {
+    recommendedModelId: chosen.modelId,
+    currentListCost,
+    costAfterDowngrade,
+    savings,
+    currentBelowRequirement: false,
+    warnings,
   }
-
-  const costAfterDowngrade = Math.max(0, cheapest.cost)
-  const savings = Math.max(0, currentCost - costAfterDowngrade)
-
-  return { recommendedModelId: cheapest.modelId, costAfterDowngrade, savings }
 }

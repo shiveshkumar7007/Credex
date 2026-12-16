@@ -6,6 +6,13 @@ export interface LeverSavings {
   committedCapacity: number
 }
 
+export type EngineWarningCode = 'current-below-requirement' | 'long-context-applied'
+
+export interface EngineWarning {
+  code: EngineWarningCode
+  message: string
+}
+
 export interface ModelOption {
   modelId: string
   displayName: string
@@ -22,6 +29,7 @@ export interface EngineLineResult {
   annualSavings: number
   savings: LeverSavings
   reason: string
+  warnings: EngineWarning[]
   topOptions: ModelOption[]
 }
 
@@ -36,4 +44,5 @@ export interface EngineResult {
   }
   highSavings: boolean
   lowSavings: boolean
+  alreadyEfficient: boolean
 }

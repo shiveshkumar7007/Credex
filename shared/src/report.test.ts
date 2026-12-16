@@ -30,6 +30,7 @@ describe('report and lead schemas', () => {
   it('validates a persisted report record containing engine output', () => {
     const workload = [sampleLine]
     const result = calculateEngine(workload)
+    expect(result.alreadyEfficient).toBe(false)
 
     const parsed = reportRecordSchema.parse({
       id: 'V1StGXR8_Z5jdHi6B-myT',

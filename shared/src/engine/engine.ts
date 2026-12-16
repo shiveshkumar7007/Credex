@@ -1,145 +1,258 @@
 import { calculateBatchLever } from './batch.js'
 import { calculateCachingLever } from './caching.js'
 import { DEFAULT_ENGINE_CONFIG, type EngineConfig } from './config.js'
+import { getModelPricing, resolveActiveModelRates } from './current-cost.js'
 import { costForModel, downgradeLine } from './downgrade.js'
 import { calculateRoutingLever } from './routing.js'
-import type { EngineLineResult, EngineResult, LeverSavings } from './types.js'
+import type {
+  EngineLineResult,
+  EngineResult,
+  EngineWarning,
+  LeverSavings,
+  ModelOption,
+} from './types.js'
 import { modelPricing } from '../pricing.js'
-import { getModelTier } from '../tiers.js'
-import { workloadLineSchema, type WorkloadLine } from '../workload.js'
+import { workloadLinesSchema } from '../report.js'
+import { getModelTier, isTierAcceptable, type QualityTier } from '../tiers.js'
+import type { WorkloadLine } from '../workload.js'
 
+const TIER_RANK: Record<QualityTier, number> = {
+  frontier: 3,
+  mid: 2,
+  small: 1,
+}
+
+const ALREADY_EFFICIENT_THRESHOLD = 0.05
+
+interface UnroundedLineCalculation {
+  currentModelId: string
+  recommendedModelId: string
+  currentCost: number
+  finalCost: number
+  savings: LeverSavings
+  reason: string
+  warnings: EngineWarning[]
+  topOptions: Array<Omit<ModelOption, 'estimatedFinalCost'> & { unroundedFinalCost: number }>
+}
+
+/**
+ * Deterministic 5-lever cost engine.
+ *
+ * Lever order (applied sequentially to a running unrounded cost state):
+ * 1. Candidate selection / downgrade (evaluated by post-caching+batch cost).
+ * 2. Prompt caching (input side only; misses pay write rate instead of standard input).
+ * 3. Batch processing (all batchable requests including output; provider stacking rules).
+ * 4. Small-tier routing (easy share per task type; skipped for must-stay-frontier).
+ * 5. Committed capacity (flat 20% discount applied last to remaining spend).
+ *
+ * Rounding is deferred until the presentation boundary using largest-remainder cent
+ * allocation so displayed current - final equals the sum of displayed lever savings
+ * to the exact cent.
+ */
 export function calculateEngine(
   lines: WorkloadLine[],
   config: EngineConfig = DEFAULT_ENGINE_CONFIG,
 ): EngineResult {
-  if (!Array.isArray(lines)) {
-    throw new Error('Workload lines must be an array')
-  }
+  const parsedLines = workloadLinesSchema.parse(lines)
+  const unroundedLines = parsedLines.map((line) => calculateEngineLineUnrounded(line, config))
 
-  const results = lines.map((line) => calculateEngineLine(line, config))
-  const perLever: LeverSavings = results.reduce(
-    (total, line) => ({
-      downgrade: total.downgrade + line.savings.downgrade,
-      caching: total.caching + line.savings.caching,
-      batch: total.batch + line.savings.batch,
-      routing: total.routing + line.savings.routing,
-      committedCapacity: total.committedCapacity + line.savings.committedCapacity,
+  const lineResults: EngineLineResult[] = unroundedLines.map((line) => {
+    const displayCurrent = roundCents(line.currentCost)
+    const displayFinal = roundCents(line.finalCost)
+    const displaySavings = roundCents(Math.max(0, displayCurrent - displayFinal))
+    const reconciledLevers = allocateCentsToTarget(line.savings, displaySavings)
+
+    return {
+      currentModelId: line.currentModelId,
+      recommendedModelId: line.recommendedModelId,
+      currentCost: displayCurrent,
+      finalCost: displayFinal,
+      annualSavings: roundCents(displaySavings * 12),
+      savings: reconciledLevers,
+      reason: line.reason,
+      warnings: line.warnings,
+      topOptions: line.topOptions.map((option) => ({
+        modelId: option.modelId,
+        displayName: option.displayName,
+        estimatedFinalCost: roundCents(option.unroundedFinalCost),
+        tier: option.tier,
+        tradeOff: option.tradeOff,
+      })),
+    }
+  })
+
+  const unroundedCurrentTotal = unroundedLines.reduce((sum, line) => sum + line.currentCost, 0)
+  const unroundedFinalTotal = unroundedLines.reduce((sum, line) => sum + line.finalCost, 0)
+  const unroundedSavingsTotal = Math.max(0, unroundedCurrentTotal - unroundedFinalTotal)
+
+  const unroundedPerLever: LeverSavings = unroundedLines.reduce(
+    (acc, line) => ({
+      downgrade: acc.downgrade + line.savings.downgrade,
+      caching: acc.caching + line.savings.caching,
+      batch: acc.batch + line.savings.batch,
+      routing: acc.routing + line.savings.routing,
+      committedCapacity: acc.committedCapacity + line.savings.committedCapacity,
     }),
-    { downgrade: 0, caching: 0, batch: 0, routing: 0, committedCapacity: 0 },
+    zeroLeverSavings(),
   )
 
-  const currentMonthly = results.reduce((total, line) => total + line.currentCost, 0)
-  const monthlySavings = results.reduce(
-    (total, line) => total + line.currentCost - line.finalCost,
-    0,
+  const displayCurrentMonthly = roundCents(unroundedCurrentTotal)
+  const displayOptimisedMonthly = roundCents(unroundedFinalTotal)
+  const displayMonthlySavings = roundCents(
+    Math.max(0, displayCurrentMonthly - displayOptimisedMonthly),
   )
-  const optimisedMonthly = Math.max(0, currentMonthly - monthlySavings)
+  const displayPerLever = allocateCentsToTarget(unroundedPerLever, displayMonthlySavings)
 
   return {
-    lines: results,
+    lines: lineResults,
     totals: {
-      currentMonthly: roundMoney(currentMonthly),
-      optimisedMonthly: roundMoney(optimisedMonthly),
-      monthlySavings: roundMoney(monthlySavings),
-      annualSavings: roundMoney(monthlySavings * 12),
-      perLever: roundLever(perLever),
+      currentMonthly: displayCurrentMonthly,
+      optimisedMonthly: displayOptimisedMonthly,
+      monthlySavings: displayMonthlySavings,
+      annualSavings: roundCents(displayMonthlySavings * 12),
+      perLever: displayPerLever,
     },
-    highSavings: monthlySavings > 1000,
-    lowSavings: monthlySavings < 50,
+    highSavings: displayMonthlySavings > 1000,
+    lowSavings: displayMonthlySavings < 50,
+    alreadyEfficient:
+      unroundedCurrentTotal === 0 ||
+      unroundedSavingsTotal < unroundedCurrentTotal * ALREADY_EFFICIENT_THRESHOLD,
   }
 }
 
-function calculateEngineLine(line: WorkloadLine, config: EngineConfig): EngineLineResult {
-  const parsed = workloadLineSchema.parse(line)
-  const currentCost = costForModel(parsed, parsed.modelId)
+export function calculateEngineLineUnrounded(
+  line: WorkloadLine,
+  config: EngineConfig = DEFAULT_ENGINE_CONFIG,
+): UnroundedLineCalculation {
+  const currentPricing = getModelPricing(line.modelId)
+  const currentRates = resolveActiveModelRates(currentPricing, line.averageInputTokens)
 
-  if (parsed.requestsPerMonth === 0) {
+  if (line.requestsPerMonth === 0) {
     return {
-      currentModelId: parsed.modelId,
-      recommendedModelId: parsed.modelId,
+      currentModelId: line.modelId,
+      recommendedModelId: line.modelId,
       currentCost: 0,
       finalCost: 0,
-      annualSavings: 0,
       savings: zeroLeverSavings(),
       reason: 'Zero requests means this workload has no model cost or savings.',
+      warnings: [],
       topOptions: [],
     }
   }
 
-  const downgrade = downgradeLine(parsed)
-  const caching = calculateCachingLever(
-    parsed,
-    downgrade.recommendedModelId,
-    downgrade.costAfterDowngrade,
-    config,
-  )
-  const batch = calculateBatchLever(
-    parsed,
-    downgrade.recommendedModelId,
-    caching.costAfterCaching,
-    config,
-  )
-  const routing = calculateRoutingLever(
-    parsed,
-    downgrade.recommendedModelId,
-    batch.costAfterBatch,
-    config,
-  )
+  const state0 = costForModel(line, line.modelId)
+  const downgrade = downgradeLine(line, config)
+  const recommendedPricing = getModelPricing(downgrade.recommendedModelId)
+  const recommendedRates = resolveActiveModelRates(recommendedPricing, line.averageInputTokens)
 
-  const committedCapacity = Math.max(0, routing.costAfterRouting * config.committedCapacityDiscount)
-  const roundedCommitted = Number(committedCapacity.toFixed(10))
+  const warnings: EngineWarning[] = [...downgrade.warnings]
+  if (currentRates.usedLongContext) {
+    warnings.push({
+      code: 'long-context-applied',
+      message: `${currentPricing.displayName} long-context pricing applied (average input tokens exceed ${currentRates.promptThresholdTokens?.toLocaleString('en-US')}).`,
+    })
+  } else if (recommendedRates.usedLongContext) {
+    warnings.push({
+      code: 'long-context-applied',
+      message: `${recommendedPricing.displayName} long-context pricing applied (average input tokens exceed ${recommendedRates.promptThresholdTokens?.toLocaleString('en-US')}).`,
+    })
+  }
 
-  const savings: LeverSavings = roundLever({
-    downgrade: downgrade.savings,
-    caching: caching.savings,
-    batch: batch.savings,
-    routing: routing.savings,
-    committedCapacity: roundedCommitted,
-  })
+  const chosenListCost = costForModel(line, downgrade.recommendedModelId)
+  let state1 = downgrade.costAfterDowngrade
+  let downgradeSaving = state0 - state1
+  let cachingSaving = 0
+  let batchSaving = 0
+  let state3: number
 
-  const sumOfSavings = Object.values(savings).reduce((sum, value) => sum + value, 0)
-  const reconciledFinal = Number(Math.max(0, currentCost - sumOfSavings).toFixed(10))
-  const reconciledSavings = roundLever({
-    downgrade: savings.downgrade,
-    caching: savings.caching,
-    batch: savings.batch,
-    routing: savings.routing,
-    committedCapacity: savings.committedCapacity,
-  })
+  if (chosenListCost <= state0) {
+    const caching = calculateCachingLever(line, downgrade.recommendedModelId, state1, config)
+    const state2 = caching.costAfterCaching
+    cachingSaving = state1 - state2
 
-  const topOptions = getTopOptions(parsed, config)
-  const recommended = modelPricing.find((model) => model.modelId === downgrade.recommendedModelId)
-  const reason = recommended
-    ? `${recommended.displayName} is the cheapest option meeting the ${parsed.qualityRequirement} requirement for ${parsed.taskType}.`
-    : 'No suitable model was found.'
+    const batch = calculateBatchLever(line, downgrade.recommendedModelId, state2, config)
+    state3 = batch.costAfterBatch
+    batchSaving = state2 - state3
+  } else {
+    // Rare case: chosen model has higher list price than current, yet lower cost after caching+batch.
+    const caching = calculateCachingLever(
+      line,
+      downgrade.recommendedModelId,
+      chosenListCost,
+      config,
+    )
+    const batch = calculateBatchLever(
+      line,
+      downgrade.recommendedModelId,
+      caching.costAfterCaching,
+      config,
+    )
+    const netTarget = Math.min(state0, batch.costAfterBatch)
+    const totalSubSavings = Math.max(0, state0 - netTarget)
+    const rawCombined = caching.savings + batch.savings
+    if (rawCombined > 0 && totalSubSavings > 0) {
+      cachingSaving = totalSubSavings * (caching.savings / rawCombined)
+      batchSaving = totalSubSavings - cachingSaving
+    }
+    state1 = state0
+    downgradeSaving = 0
+    const state2 = state1 - cachingSaving
+    state3 = state2 - batchSaving
+  }
+
+  const routing = calculateRoutingLever(line, downgrade.recommendedModelId, state3, config)
+  const state4 = routing.costAfterRouting
+  const routingSaving = state3 - state4
+
+  const state5 = Math.max(0, state4 * (1 - config.committedCapacityDiscount))
+  const committedSaving = state4 - state5
+
+  const topOptions = getTopOptionsUnrounded(line, config)
+
+  const reason = downgrade.currentBelowRequirement
+    ? `Kept ${currentPricing.displayName} with $0 downgrade savings because it is below the ${line.qualityRequirement} tier.`
+    : `${recommendedPricing.displayName} delivers the lowest post-caching and post-batch cost meeting ${line.qualityRequirement} for ${line.taskType}.`
 
   return {
-    currentModelId: parsed.modelId,
+    currentModelId: line.modelId,
     recommendedModelId: downgrade.recommendedModelId,
-    currentCost: roundMoney(currentCost),
-    finalCost: roundMoney(reconciledFinal),
-    annualSavings: roundMoney((currentCost - reconciledFinal) * 12),
-    savings: reconciledSavings,
+    currentCost: state0,
+    finalCost: state5,
+    savings: {
+      downgrade: downgradeSaving,
+      caching: cachingSaving,
+      batch: batchSaving,
+      routing: routingSaving,
+      committedCapacity: committedSaving,
+    },
     reason,
+    warnings,
     topOptions,
   }
 }
 
-function getTopOptions(line: WorkloadLine, config: EngineConfig) {
-  return modelPricing
+function getTopOptionsUnrounded(line: WorkloadLine, config: EngineConfig) {
+  const acceptableModels = modelPricing.filter((model) => {
+    const tier = getModelTier(model.modelId, line.taskType).tier
+    return isTierAcceptable(tier, line.qualityRequirement, line.taskType)
+  })
+
+  return acceptableModels
     .map((model) => {
-      const standardCost = costForModel(line, model.modelId)
-      const caching = calculateCachingLever(line, model.modelId, standardCost, config)
+      const listCost = costForModel(line, model.modelId)
+      const caching = calculateCachingLever(line, model.modelId, listCost, config)
       const batch = calculateBatchLever(line, model.modelId, caching.costAfterCaching, config)
       const routing = calculateRoutingLever(line, model.modelId, batch.costAfterBatch, config)
-      const committed = routing.costAfterRouting * config.committedCapacityDiscount
-      const finalCost = Math.max(0, routing.costAfterRouting - committed)
+      const finalCost = Math.max(
+        0,
+        routing.costAfterRouting * (1 - config.committedCapacityDiscount),
+      )
       const tier = getModelTier(model.modelId, line.taskType).tier
 
       return {
         modelId: model.modelId,
         displayName: model.displayName,
-        estimatedFinalCost: roundMoney(finalCost),
+        unroundedFinalCost: finalCost,
         tier,
         tradeOff:
           tier === 'frontier'
@@ -149,21 +262,95 @@ function getTopOptions(line: WorkloadLine, config: EngineConfig) {
               : 'Lowest cost; validate difficult or agentic requests.',
       }
     })
-    .sort((left, right) => left.estimatedFinalCost - right.estimatedFinalCost)
+    .sort((left, right) => {
+      const diff = left.unroundedFinalCost - right.unroundedFinalCost
+      if (Math.abs(diff) > 1e-12) {
+        return diff
+      }
+      if (left.modelId === line.modelId && right.modelId !== line.modelId) {
+        return -1
+      }
+      if (right.modelId === line.modelId && left.modelId !== line.modelId) {
+        return 1
+      }
+      const tierDiff = TIER_RANK[right.tier] - TIER_RANK[left.tier]
+      if (tierDiff !== 0) {
+        return tierDiff
+      }
+      return left.modelId.localeCompare(right.modelId)
+    })
     .slice(0, 3)
 }
 
-function roundMoney(value: number): number {
+function roundCents(value: number): number {
   return Number(value.toFixed(2))
 }
 
-function roundLever(savings: LeverSavings): LeverSavings {
+/**
+ * Largest-remainder (Hamilton) cent allocation.
+ * Converts unrounded lever savings into integer cents whose sum equals
+ * roundCents(targetSavings) * 100 exactly, preventing 1-cent chart discrepancies.
+ */
+function allocateCentsToTarget(savings: LeverSavings, targetDollars: number): LeverSavings {
+  const targetCents = Math.max(0, Math.round(targetDollars * 100))
+  if (targetCents === 0) {
+    return zeroLeverSavings()
+  }
+
+  const keys: Array<keyof LeverSavings> = [
+    'downgrade',
+    'caching',
+    'batch',
+    'routing',
+    'committedCapacity',
+  ]
+  const exactCents = keys.map((key) => Math.max(0, savings[key]) * 100)
+  const cents = exactCents.map((value) => Math.floor(value))
+  let diff = targetCents - cents.reduce((sum, value) => sum + value, 0)
+
+  if (diff > 0) {
+    const order = keys
+      .map((_, index) => ({
+        index,
+        remainder: (exactCents[index] ?? 0) - (cents[index] ?? 0),
+        exact: exactCents[index] ?? 0,
+      }))
+      .sort((a, b) => b.remainder - a.remainder || b.exact - a.exact)
+
+    let cursor = 0
+    while (diff > 0 && order.length > 0) {
+      const item = order[cursor % order.length]
+      if (item) {
+        cents[item.index] = (cents[item.index] ?? 0) + 1
+      }
+      diff -= 1
+      cursor += 1
+    }
+  } else if (diff < 0) {
+    const order = keys
+      .map((_, index) => ({
+        index,
+        remainder: (exactCents[index] ?? 0) - (cents[index] ?? 0),
+      }))
+      .sort((a, b) => a.remainder - b.remainder)
+
+    let cursor = 0
+    while (diff < 0 && cursor < order.length * 4) {
+      const item = order[cursor % order.length]
+      if (item && (cents[item.index] ?? 0) > 0) {
+        cents[item.index] = (cents[item.index] ?? 0) - 1
+        diff += 1
+      }
+      cursor += 1
+    }
+  }
+
   return {
-    downgrade: Number(savings.downgrade.toFixed(10)),
-    caching: Number(savings.caching.toFixed(10)),
-    batch: Number(savings.batch.toFixed(10)),
-    routing: Number(savings.routing.toFixed(10)),
-    committedCapacity: Number(savings.committedCapacity.toFixed(10)),
+    downgrade: (cents[0] ?? 0) / 100,
+    caching: (cents[1] ?? 0) / 100,
+    batch: (cents[2] ?? 0) / 100,
+    routing: (cents[3] ?? 0) / 100,
+    committedCapacity: (cents[4] ?? 0) / 100,
   }
 }
 
@@ -177,4 +364,4 @@ function zeroLeverSavings(): LeverSavings {
   }
 }
 
-export { calculateCurrentCost } from './current-cost.js'
+export { calculateCurrentCost, UnknownModelError } from './current-cost.js'

@@ -25,6 +25,15 @@ export const modelOptionSchema = z
   })
   .strict()
 
+export const engineWarningCodeSchema = z.enum(['current-below-requirement', 'long-context-applied'])
+
+export const engineWarningSchema = z
+  .object({
+    code: engineWarningCodeSchema,
+    message: z.string().trim().min(1).max(512),
+  })
+  .strict()
+
 export const engineLineResultSchema = z
   .object({
     currentModelId: modelIdSchema,
@@ -34,6 +43,7 @@ export const engineLineResultSchema = z
     annualSavings: z.number().min(0),
     savings: leverSavingsSchema,
     reason: z.string().trim().min(1).max(512),
+    warnings: z.array(engineWarningSchema),
     topOptions: z.array(modelOptionSchema).max(3),
   })
   .strict()
@@ -52,6 +62,7 @@ export const engineResultSchema = z
       .strict(),
     highSavings: z.boolean(),
     lowSavings: z.boolean(),
+    alreadyEfficient: z.boolean(),
   })
   .strict()
 
