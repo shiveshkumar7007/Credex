@@ -18,3 +18,5 @@ export type {
   PromptCachePrice,
   TokenPrice,
 } from './pricing.js'
+export { getModelTier, isTierAcceptable, modelTierPlacements } from './tiers.js'
+export type { ModelTierPlacement, QualityTier, TaskTierMap } from './tiers.js'
