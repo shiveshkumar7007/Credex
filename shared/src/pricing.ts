@@ -433,3 +433,30 @@ export const modelPricing = [
     },
   },
 ] satisfies readonly ModelPricing[]
+
+export const hostedLlamaTodoModels = [
+  {
+    provider: 'groq' as const,
+    modelId: 'llama-3.3-70b-versatile',
+    displayName: 'Llama 3.3 70B Versatile',
+    pricingStatus: 'TODO: verify' as const,
+    sourceUrl: 'https://groq.com/pricing',
+    checkedOn: '2026-12-16' as const,
+  },
+  {
+    provider: 'groq' as const,
+    modelId: 'llama-3.1-8b-instant',
+    displayName: 'Llama 3.1 8B Instant',
+    pricingStatus: 'TODO: verify' as const,
+    sourceUrl: 'https://groq.com/pricing',
+    checkedOn: '2026-12-16' as const,
+  },
+  {
+    provider: 'groq' as const,
+    modelId: 'llama-3.2-1b-preview',
+    displayName: 'Llama 3.2 1B Preview',
+    pricingStatus: 'TODO: verify' as const,
+    sourceUrl: 'https://groq.com/pricing',
+    checkedOn: '2026-12-16' as const,
+  },
+]

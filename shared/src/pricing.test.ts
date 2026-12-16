@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { modelPricing } from './pricing.js'
+import { hostedLlamaTodoModels, modelPricing } from './pricing.js'
 
 const sources = modelPricing.flatMap((model) => {
   const modelSources = [model.standard.source]
@@ -91,5 +91,21 @@ it('has only finite, non-negative token rates and discount fractions', () => {
     if (model.longContext?.batch) {
       expect(model.longContext.batch.discountFraction).toBeLessThanOrEqual(1)
     }
+  }
+})
+
+it('covers all six providers while keeping Groq prices explicitly unverified', () => {
+  const coveredProviders = new Set([
+    ...modelPricing.map((model) => model.provider),
+    ...hostedLlamaTodoModels.map((model) => model.provider),
+  ])
+
+  expect(coveredProviders).toEqual(
+    new Set(['openai', 'anthropic', 'google', 'mistral', 'deepseek', 'groq']),
+  )
+
+  for (const model of hostedLlamaTodoModels) {
+    expect(model.pricingStatus).toBe('TODO: verify')
+    expect(model.sourceUrl).toMatch(/^https:\/\//)
   }
 })

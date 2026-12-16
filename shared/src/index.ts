@@ -8,7 +8,7 @@ export {
   workloadLineSchema,
 } from './workload.js'
 export type { ModelId, Provider, QualityRequirement, TaskType, WorkloadLine } from './workload.js'
-export { modelPricing } from './pricing.js'
+export { hostedLlamaTodoModels, modelPricing } from './pricing.js'
 export type {
   BatchPrice,
   LongContextPrice,
