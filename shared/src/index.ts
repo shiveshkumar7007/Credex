@@ -20,3 +20,7 @@ export type {
 } from './pricing.js'
 export { getModelTier, isTierAcceptable, modelTierPlacements } from './tiers.js'
 export type { ModelTierPlacement, QualityTier, TaskTierMap } from './tiers.js'
+export { calculateEngine, calculateCurrentCost } from './engine/engine.js'
+export type { EngineLineResult, EngineResult, LeverSavings, ModelOption } from './engine/types.js'
+export { DEFAULT_ENGINE_CONFIG } from './engine/config.js'
+export type { EngineConfig } from './engine/config.js'
