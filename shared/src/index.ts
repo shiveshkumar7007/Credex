@@ -24,3 +24,26 @@ export { calculateEngine, calculateCurrentCost } from './engine/engine.js'
 export type { EngineLineResult, EngineResult, LeverSavings, ModelOption } from './engine/types.js'
 export { DEFAULT_ENGINE_CONFIG } from './engine/config.js'
 export type { EngineConfig } from './engine/config.js'
+export {
+  engineLineResultSchema,
+  engineResultSchema,
+  leadInputSchema,
+  leadRecordSchema,
+  leverSavingsSchema,
+  llmSpendInputSchema,
+  modelOptionSchema,
+  qualityTierSchema,
+  rateLimitRecordSchema,
+  reportIdSchema,
+  reportRecordSchema,
+  spendBandSchema,
+  workloadLinesSchema,
+} from './report.js'
+export type {
+  LeadInput,
+  LeadRecord,
+  LlmSpendInput,
+  RateLimitRecord,
+  ReportRecord,
+  SpendBand,
+} from './report.js'

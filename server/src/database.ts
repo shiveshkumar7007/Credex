@@ -1,5 +1,6 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
+import { schema } from './db/schema.js'
 
 export interface DatabaseConfig {
   connectionString: string
@@ -8,7 +9,7 @@ export interface DatabaseConfig {
 
 export interface DatabaseClient {
   pool: Pool
-  db: NodePgDatabase
+  db: NodePgDatabase<typeof schema>
 }
 
 let databaseClient: DatabaseClient | undefined
@@ -49,7 +50,7 @@ export function connectToDatabase(): DatabaseClient {
     connectionString: config.connectionString,
     ssl: config.ssl,
   })
-  const db = drizzle(pool)
+  const db = drizzle(pool, { schema })
 
   databaseClient = { pool, db }
   return databaseClient

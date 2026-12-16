@@ -1,0 +1,118 @@
+import { z } from 'zod'
+import { modelIdSchema, workloadLineSchema } from './workload.js'
+
+export const workloadLinesSchema = z.array(workloadLineSchema).min(1).max(20)
+
+export const qualityTierSchema = z.enum(['frontier', 'mid', 'small'])
+
+export const leverSavingsSchema = z
+  .object({
+    downgrade: z.number().min(0),
+    caching: z.number().min(0),
+    batch: z.number().min(0),
+    routing: z.number().min(0),
+    committedCapacity: z.number().min(0),
+  })
+  .strict()
+
+export const modelOptionSchema = z
+  .object({
+    modelId: modelIdSchema,
+    displayName: z.string().trim().min(1).max(128),
+    estimatedFinalCost: z.number().min(0),
+    tier: qualityTierSchema,
+    tradeOff: z.string().trim().min(1).max(256),
+  })
+  .strict()
+
+export const engineLineResultSchema = z
+  .object({
+    currentModelId: modelIdSchema,
+    recommendedModelId: modelIdSchema,
+    currentCost: z.number().min(0),
+    finalCost: z.number().min(0),
+    annualSavings: z.number().min(0),
+    savings: leverSavingsSchema,
+    reason: z.string().trim().min(1).max(512),
+    topOptions: z.array(modelOptionSchema).max(3),
+  })
+  .strict()
+
+export const engineResultSchema = z
+  .object({
+    lines: z.array(engineLineResultSchema).min(1).max(20),
+    totals: z
+      .object({
+        currentMonthly: z.number().min(0),
+        optimisedMonthly: z.number().min(0),
+        monthlySavings: z.number().min(0),
+        annualSavings: z.number().min(0),
+        perLever: leverSavingsSchema,
+      })
+      .strict(),
+    highSavings: z.boolean(),
+    lowSavings: z.boolean(),
+  })
+  .strict()
+
+export const reportIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_-]{12,64}$/)
+
+export const reportRecordSchema = z
+  .object({
+    id: reportIdSchema,
+    workload: workloadLinesSchema,
+    result: engineResultSchema,
+    createdAt: z.coerce.date(),
+  })
+  .strict()
+
+export const spendBandSchema = z.enum([
+  'under-1k',
+  '1k-5k',
+  '5k-25k',
+  '25k-100k',
+  'over-100k',
+])
+
+export const leadInputSchema = z
+  .object({
+    email: z.string().trim().email().max(320),
+    company: z.string().trim().min(1).max(160).nullable(),
+    role: z.string().trim().min(1).max(120).nullable(),
+    spendBand: spendBandSchema.nullable(),
+    reportId: reportIdSchema,
+  })
+  .strict()
+
+export const leadRecordSchema = leadInputSchema
+  .extend({
+    id: reportIdSchema,
+    createdAt: z.coerce.date(),
+  })
+  .strict()
+
+export const llmSpendInputSchema = z
+  .object({
+    day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    amountUsd: z.number().positive().finite(),
+    dailyCapUsd: z.number().positive().finite().default(5),
+  })
+  .strict()
+
+export const rateLimitRecordSchema = z
+  .object({
+    key: z.string().trim().min(1).max(256),
+    windowStart: z.coerce.date(),
+    count: z.number().int().min(0),
+  })
+  .strict()
+
+export type SpendBand = z.infer<typeof spendBandSchema>
+export type ReportRecord = z.infer<typeof reportRecordSchema>
+export type LeadInput = z.infer<typeof leadInputSchema>
+export type LeadRecord = z.infer<typeof leadRecordSchema>
+export type LlmSpendInput = z.infer<typeof llmSpendInputSchema>
+export type RateLimitRecord = z.infer<typeof rateLimitRecordSchema>
