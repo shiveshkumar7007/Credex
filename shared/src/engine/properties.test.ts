@@ -74,11 +74,15 @@ function generateWorkloadLine(rng: () => number): WorkloadLine {
   }
 }
 
+function sumCents(values: number[]): number {
+  return values.reduce((total, value) => total + Math.round(value * 100), 0) / 100
+}
+
 describe('engine property invariants (seeded deterministic generator)', () => {
-  it('holds all accounting, tier, non-negativity, and top-option invariants across 100 generated workloads', () => {
+  it('holds all accounting, tier, non-negativity, line-to-total cent reconciliation, and top-option invariants across 200 generated workloads', () => {
     const rng = createSeededRng(20261217)
 
-    for (let trial = 0; trial < 100; trial += 1) {
+    for (let trial = 0; trial < 200; trial += 1) {
       const lineCount = Math.floor(rng() * 4) + 1
       const workload = Array.from({ length: lineCount }, () => generateWorkloadLine(rng))
       const result = calculateEngine(workload, DEFAULT_ENGINE_CONFIG)
@@ -86,6 +90,28 @@ describe('engine property invariants (seeded deterministic generator)', () => {
       expect(result.lines.length).toBe(lineCount)
       expect(result.totals.optimisedMonthly).toBeLessThanOrEqual(result.totals.currentMonthly)
       expect(result.totals.optimisedMonthly).toBeGreaterThanOrEqual(0)
+
+      expect(result.totals.currentMonthly).toBe(
+        sumCents(result.lines.map((line) => line.currentCost)),
+      )
+      expect(result.totals.optimisedMonthly).toBe(
+        sumCents(result.lines.map((line) => line.finalCost)),
+      )
+      expect(result.totals.perLever.downgrade).toBe(
+        sumCents(result.lines.map((line) => line.savings.downgrade)),
+      )
+      expect(result.totals.perLever.caching).toBe(
+        sumCents(result.lines.map((line) => line.savings.caching)),
+      )
+      expect(result.totals.perLever.batch).toBe(
+        sumCents(result.lines.map((line) => line.savings.batch)),
+      )
+      expect(result.totals.perLever.routing).toBe(
+        sumCents(result.lines.map((line) => line.savings.routing)),
+      )
+      expect(result.totals.perLever.committedCapacity).toBe(
+        sumCents(result.lines.map((line) => line.savings.committedCapacity)),
+      )
 
       const totalLeverSum = Number(
         (

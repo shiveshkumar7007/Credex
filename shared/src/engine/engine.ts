@@ -103,35 +103,32 @@ export function calculateEngine(
   })
 
   const unroundedCurrentTotal = unroundedLines.reduce((sum, line) => sum + line.currentCost, 0)
-  const unroundedFinalTotal = unroundedLines.reduce((sum, line) => sum + line.finalCost, 0)
-
-  const unroundedPerLever: LeverSavings = unroundedLines.reduce(
-    (acc, line) => ({
-      downgrade: acc.downgrade + line.savings.downgrade,
-      caching: acc.caching + line.savings.caching,
-      batch: acc.batch + line.savings.batch,
-      routing: acc.routing + line.savings.routing,
-      committedCapacity: acc.committedCapacity + line.savings.committedCapacity,
-    }),
-    zeroLeverSavings(),
+  const unroundedOptimisationTotal = unroundedLines.reduce(
+    (sum, line) =>
+      sum +
+      line.savings.downgrade +
+      line.savings.caching +
+      line.savings.batch +
+      line.savings.routing,
+    0,
   )
-  const unroundedOptimisationTotal =
-    unroundedPerLever.downgrade +
-    unroundedPerLever.caching +
-    unroundedPerLever.batch +
-    unroundedPerLever.routing
 
-  const displayCurrentMonthly = roundCents(unroundedCurrentTotal)
-  const displayOptimisedMonthly = roundCents(unroundedFinalTotal)
+  // Sum totals in integer cents directly from the rounded per-line results so
+  // every total field equals the sum of its line rows to the exact cent.
+  const displayCurrentMonthly = sumDollarsInCents(lineResults.map((line) => line.currentCost))
+  const displayOptimisedMonthly = sumDollarsInCents(lineResults.map((line) => line.finalCost))
   const displayMonthlySavings = roundCents(
     Math.max(0, displayCurrentMonthly - displayOptimisedMonthly),
   )
-  const displayPerLever = allocateCentsToTarget(unroundedPerLever, displayMonthlySavings)
-  const displayOptimisationSavings = roundCents(
-    displayPerLever.downgrade +
-      displayPerLever.caching +
-      displayPerLever.batch +
-      displayPerLever.routing,
+  const displayPerLever: LeverSavings = {
+    downgrade: sumDollarsInCents(lineResults.map((line) => line.savings.downgrade)),
+    caching: sumDollarsInCents(lineResults.map((line) => line.savings.caching)),
+    batch: sumDollarsInCents(lineResults.map((line) => line.savings.batch)),
+    routing: sumDollarsInCents(lineResults.map((line) => line.savings.routing)),
+    committedCapacity: sumDollarsInCents(lineResults.map((line) => line.savings.committedCapacity)),
+  }
+  const displayOptimisationSavings = sumDollarsInCents(
+    lineResults.map((line) => line.optimisationSavings),
   )
   const displayMeterlineSavings = displayPerLever.committedCapacity
 
@@ -337,6 +334,10 @@ function getTopOptionsUnrounded(line: WorkloadLine, config: EngineConfig) {
 
 function roundCents(value: number): number {
   return Number(value.toFixed(2))
+}
+
+function sumDollarsInCents(values: number[]): number {
+  return values.reduce((totalCents, value) => totalCents + Math.round(value * 100), 0) / 100
 }
 
 /**
