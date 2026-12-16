@@ -254,7 +254,9 @@ export function calculateEngineLineUnrounded(
 
   const reason = downgrade.currentBelowRequirement
     ? `Kept ${currentPricing.displayName} with $0 downgrade savings because it is below the ${line.qualityRequirement} tier.`
-    : `${recommendedPricing.displayName} delivers the lowest post-caching and post-batch cost meeting ${line.qualityRequirement} for ${line.taskType}.`
+    : downgrade.recommendedModelId === line.modelId
+      ? `${currentPricing.displayName} is already the cheapest acceptable option meeting ${line.qualityRequirement} for ${line.taskType}.`
+      : `Switching from ${currentPricing.displayName} to ${recommendedPricing.displayName} delivers the lowest post-caching and post-batch cost meeting ${line.qualityRequirement} for ${line.taskType}.`
 
   return {
     currentModelId: line.modelId,

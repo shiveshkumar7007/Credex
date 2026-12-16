@@ -73,6 +73,8 @@ describe('cost engine exact behavior and invariants', () => {
     )
     expect(alreadyFrontierCheapest.recommendedModelId).toBe('mistral-large-4-0')
     expect(alreadyFrontierCheapest.savings.downgrade).toBe(0)
+    expect(alreadyFrontierCheapest.reason).toContain('already the cheapest acceptable option')
+    expect(frontierResult.reason).toContain('Switching from')
   })
 
   it('computes caching savings using the RECOMMENDED model prices rather than the replaced model', () => {
