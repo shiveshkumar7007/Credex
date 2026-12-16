@@ -61,10 +61,10 @@ First measure request volume, database query latency, and connection counts. The
 
 ## Cost engine lever order
 
-1. Downgrade first: choose the cheapest priced model meeting the task and quality tier. This is the largest safe baseline after quality eligibility.
-2. Caching second: apply only to repeated-prefix input on the downgraded model, using its cache-read/write price and explicit 80% cache-hit assumption.
-3. Batch third: apply to the batchable share of remaining cost, using the downgraded model's batch discount. Batch is not stacked with caching on repeated-prefix tokens; this implementation uses the better lever sequence documented in code.
-4. Routing fourth: route a conservative task-type easy-share to a smaller acceptable model; skip when the step-1 model is already the smallest acceptable model.
-5. Committed capacity last: subtract the flat 20% Meterline assumption from the remainder only.
+1. **Candidate selection / downgrade first:** evaluate every acceptable model (for the task type and quality requirement) through caching and batch using its own prices (and long-context rates if `averageInputTokens` exceeds the model threshold), picking the lowest post-batch cost (tie-break: current model, then higher tier). If the current model is below the requirement, keep it with `$0` downgrade savings and emit a `current-below-requirement` warning.
+2. **Caching second:** apply on the chosen model (input side only) using an 80% cache-hit assumption and provider TTL caveat (5m Anthropic / 30m OpenAI). Cache misses pay the write price _instead of_ standard input where a write price exists; savings are clamped at `0`.
+3. **Batch third:** apply to `batchableShare` of requests across both input and output tokens. Stacks with caching only where officially documented (Anthropic Message Batches); otherwise takes the better of caching vs batch on overlapping repeated-prefix tokens.
+4. **Routing fourth:** route a conservative task-specific easy share to the cheapest `small`-tier model for that task; skipped for `must-stay-frontier`, skipped by default (`0`) for `code-generation` and `agentic` unless explicitly configured, and skipped when the chosen model is already as cheap as or cheaper than the target.
+5. **Committed capacity last:** subtract the flat 20% Meterline discount from the remaining spend.
 
-The sum of marginal lever savings reconciles exactly to current minus final cost. Savings are clamped at zero and final spend is never negative.
+All intermediate arithmetic runs unrounded against a sequential running cost state (`state_i` -> `state_{i+1}`, `saving = state_i - state_{i+1}`). Rounding happens only at the presentation boundary using largest-remainder cent allocation so displayed `current - final` equals the sum of chart lever savings to the exact cent.

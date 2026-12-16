@@ -13,6 +13,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "hand-check": "tsx scripts/hand-check.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.build.json && tsc --noEmit -p tsconfig.json"
   },
