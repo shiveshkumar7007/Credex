@@ -6,7 +6,7 @@ This project is built with an AI coding agent. Shivesh owns, reviews, and direct
 
 ## Quick start
 
-Requirements: Node.js 22.12 or newer, npm, and a MongoDB Atlas URI for running the server.
+Requirements: Node.js 22.12 or newer, npm, and a Neon/PostgreSQL connection string for running the server.
 
 1. Install dependencies from the repository root:
 
@@ -14,7 +14,7 @@ Requirements: Node.js 22.12 or newer, npm, and a MongoDB Atlas URI for running t
    npm ci
    ```
 
-2. Create a local environment file and set `MONGODB_URI` in it. Never commit `.env`:
+2. Create a local environment file and set `DATABASE_URL` to a Neon connection string. Never commit `.env`:
 
    ```powershell
    Copy-Item .env.example .env

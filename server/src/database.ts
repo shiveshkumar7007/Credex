@@ -1,34 +1,32 @@
-import { MongoClient, type Db } from 'mongodb'
+import { Pool } from 'pg'
 
-let mongoClient: MongoClient | undefined
-let connectionPromise: Promise<MongoClient> | undefined
+let databasePool: Pool | undefined
 
-export async function connectToDatabase(): Promise<Db> {
-  const uri = process.env.MONGODB_URI
-  if (!uri) {
-    throw new Error('MONGODB_URI is required')
+export function connectToDatabase(): Pool {
+  const databaseUrl = process.env.DATABASE_URL
+  if (!databaseUrl) {
+    throw new Error('DATABASE_URL is required')
   }
 
-  const dbName = process.env.MONGODB_DB_NAME ?? 'credex'
-  mongoClient ??= new MongoClient(uri)
-  connectionPromise ??= mongoClient.connect().catch((error: unknown) => {
-    connectionPromise = undefined
-    throw error
+  databasePool ??= new Pool({
+    connectionString: databaseUrl,
+    ssl: { rejectUnauthorized: true },
   })
 
-  const connectedClient = await connectionPromise
-  const database = connectedClient.db(dbName)
-  await database.command({ ping: 1 })
-  return database
+  return databasePool
+}
+
+export async function pingDatabase(): Promise<void> {
+  const pool = connectToDatabase()
+  await pool.query('SELECT 1')
 }
 
 export async function closeDatabaseConnection(): Promise<void> {
-  if (!mongoClient) {
+  if (!databasePool) {
     return
   }
 
-  const clientToClose = mongoClient
-  mongoClient = undefined
-  connectionPromise = undefined
-  await clientToClose.close()
+  const poolToClose = databasePool
+  databasePool = undefined
+  await poolToClose.end()
 }
