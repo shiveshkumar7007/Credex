@@ -1,6 +1,12 @@
 import type { Express } from 'express'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import app, { createApp } from './app.js'
+import { closeDatabaseConnection } from './database.js'
+
+afterEach(async () => {
+  await closeDatabaseConnection()
+  vi.unstubAllEnvs()
+})
 
 async function withServer(
   expressApp: Express,
@@ -24,18 +30,24 @@ async function withServer(
   }
 }
 
-describe('health endpoints', () => {
+describe('server hardening and health endpoints', () => {
+  it('configures trust proxy = 1 and security headers', async () => {
+    expect(app.get('trust proxy')).toBe(1)
+
+    await withServer(app, async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/api/health`)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin')
+      expect(response.headers.get('x-frame-options')).toBe('DENY')
+    })
+  })
+
   it('GET /api/health returns 200 ok independently of database connectivity', async () => {
     const appWithFailingDb = createApp({
       pingDatabase: async () => {
         throw new Error('Database unreachable')
       },
-    })
-
-    await withServer(app, async (baseUrl) => {
-      const response = await fetch(`${baseUrl}/api/health`)
-      expect(response.status).toBe(200)
-      expect(await response.json()).toEqual({ status: 'ok' })
     })
 
     await withServer(appWithFailingDb, async (baseUrl) => {
@@ -45,7 +57,7 @@ describe('health endpoints', () => {
     })
   })
 
-  it('GET /api/health/db returns 200 when database ping succeeds and 503 when it fails', async () => {
+  it('GET /api/health/db returns 200 when healthy and 503 within 6s on an unreachable DB host', async () => {
     const healthyApp = createApp({
       pingDatabase: async () => undefined,
     })
@@ -55,15 +67,44 @@ describe('health endpoints', () => {
       expect(await response.json()).toEqual({ status: 'ok', database: 'ok' })
     })
 
-    const unhealthyApp = createApp({
-      pingDatabase: async () => {
-        throw new Error('Connection refused')
-      },
+    vi.stubEnv('DATABASE_URL', 'postgres://user:secret@192.0.2.1:5432/credex?sslmode=disable')
+    await withServer(app, async (baseUrl) => {
+      const startedAt = Date.now()
+      const dbResponse = await fetch(`${baseUrl}/api/health/db`)
+      const elapsedMs = Date.now() - startedAt
+      expect(dbResponse.status).toBe(503)
+      expect(await dbResponse.json()).toEqual({ status: 'error', database: 'unreachable' })
+      expect(elapsedMs).toBeLessThan(6_500)
+
+      const healthResponse = await fetch(`${baseUrl}/api/health`)
+      expect(healthResponse.status).toBe(200)
     })
-    await withServer(unhealthyApp, async (baseUrl) => {
-      const response = await fetch(`${baseUrl}/api/health/db`)
+  }, 10_000)
+
+  it('returns 400 JSON on malformed JSON body and 404 JSON on unknown /api routes', async () => {
+    await withServer(app, async (baseUrl) => {
+      const badJsonRes = await fetch(`${baseUrl}/api/unknown`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{"broken":',
+      })
+      expect(badJsonRes.status).toBe(400)
+      expect(await badJsonRes.json()).toEqual({ error: 'Invalid JSON request body' })
+
+      const notFoundRes = await fetch(`${baseUrl}/api/x`)
+      expect(notFoundRes.status).toBe(404)
+      expect(await notFoundRes.json()).toEqual({ error: 'Not found' })
+    })
+  })
+
+  it('returns a clear 503 when client build directory is missing', async () => {
+    const appMissingClient = createApp({
+      clientDistPath: 'D:/non-existent-client-dist-path-12345',
+    })
+    await withServer(appMissingClient, async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/`)
       expect(response.status).toBe(503)
-      expect(await response.json()).toEqual({ status: 'error', database: 'unreachable' })
+      expect(await response.json()).toEqual({ error: 'Client build is not available' })
     })
   })
 })
