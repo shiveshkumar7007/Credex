@@ -1,6 +1,6 @@
 function App() {
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen bg-slate-950 text-slate-100">
       <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-8 sm:px-10">
         <header className="flex items-center gap-3" aria-label="Credex">
           <span className="grid size-10 place-items-center rounded-xl bg-cyan-300 font-bold text-slate-950">
@@ -9,10 +9,10 @@ function App() {
           <span className="text-lg font-semibold tracking-tight">Credex</span>
         </header>
 
-        <section className="flex flex-1 items-center py-20">
+        <main className="flex flex-1 items-center py-20">
           <div className="max-w-3xl">
             <p className="mb-5 text-sm font-semibold uppercase tracking-[0.2em] text-cyan-300">
-              Day 1 · Project foundation
+              Foundation · Engine &amp; database ready
             </p>
             <h1 className="text-5xl font-semibold tracking-tight sm:text-7xl">
               LLM cost optimizer
@@ -27,16 +27,16 @@ function App() {
                 <span className="size-2 rounded-full bg-emerald-300" aria-hidden="true" />
                 API foundation ready
               </span>
-              <span className="text-slate-400">No workload data is collected on this page.</span>
+              <span className="text-slate-300">No workload data is collected on this page.</span>
             </div>
           </div>
-        </section>
+        </main>
 
-        <footer className="border-t border-slate-800 pt-5 text-sm text-slate-500">
+        <footer className="border-t border-slate-800 pt-5 text-sm text-slate-300">
           Credex · Early development
         </footer>
       </div>
-    </main>
+    </div>
   )
 }
 
