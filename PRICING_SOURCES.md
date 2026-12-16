@@ -87,3 +87,12 @@ Re-verified by the AI coding agent against official provider pages on 2026-12-17
 ## Verification status
 
 AI-agent verification complete for standard, batch, and documented caching fields across all 6 providers on 2026-12-17; Mistral Small/Ministral cache eligibility and Groq Llama cache eligibility remain `TODO: verify`, and human spot-checks remain open.
+
+## Model deprecation & lifecycle check (checked 2026-12-17)
+
+- **OpenAI (`gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6-luna`):** Active — https://developers.openai.com/docs/deprecations — checked 2026-12-17
+- **Anthropic (`claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`):** Active — https://platform.claude.com/docs/en/about-claude/model-deprecations — checked 2026-12-17
+- **Google Gemini (`gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-2.5-flash-lite`):** Gemini 4 Carbon & Hydrogen are active; `gemini-2.5-flash-lite` is active (not deprecated), with Google recommending new projects transition to `gemini-3.5-flash-lite` or `gemini-4-hydrogen` — https://ai.google.dev/gemini-api/docs/deprecations — checked 2026-12-17
+- **Mistral (`mistral-large-4-0`, `mistral-small-4-0-26-03`, `ministral-3b-2512`):** All 3 active (older `ministral-3b-2410` retired) — https://docs.mistral.ai/getting-started/models — checked 2026-12-17
+- **DeepSeek (`deepseek-flash`, `deepseek-v4-pro`):** `deepseek-flash` (V4.1 Flash) is active; `deepseek-v4-pro` is flagged `phasing-out` (being phased out / routed toward V4.1-Flash) — https://api-docs.deepseek.com/news — checked 2026-12-17
+- **Groq Hosted Llama (`llama-3.3-70b-versatile`, `meta-llama/llama-4-scout-17b-16e-instruct`, `llama-3.1-8b-instant`):** Flagged `deprecated` on Groq self-serve developer tiers (`llama-4-scout` shutdown 2026-07-17; `llama-3.3-70b-versatile` and `llama-3.1-8b-instant` self-serve shutdown 2026-08-16 in favor of `openai/gpt-oss-120b` / `openai/gpt-oss-20b`, enterprise committed-spend unaffected). Retained and flagged in catalog pending hosted open-weight migration — https://console.groq.com/docs/deprecations — checked 2026-12-17

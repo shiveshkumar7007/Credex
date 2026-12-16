@@ -142,4 +142,30 @@ describe('pricing catalog', () => {
     // 100k * 1000 * $0.59/1M + 100k * 500 * $0.79/1M = $59.00 + $39.50 = $98.50
     expect(result.totals.currentMonthly).toBe(98.5)
   })
+
+  it('declares explicit lifecycle status and sourced deprecation evidence for non-active models', () => {
+    const validStatuses = new Set(['active', 'transition-recommended', 'phasing-out', 'deprecated'])
+
+    for (const model of modelPricing) {
+      expect(validStatuses.has(model.lifecycleStatus)).toBe(true)
+      if (model.lifecycleStatus !== 'active') {
+        expect(model.deprecationNote?.trim().length ?? 0).toBeGreaterThan(10)
+        expect(model.deprecationSource).toBeDefined()
+        expect(model.deprecationSource?.sourceUrls.length ?? 0).toBeGreaterThan(0)
+        for (const url of model.deprecationSource?.sourceUrls ?? []) {
+          expect(new URL(url).protocol).toBe('https:')
+        }
+        expect(model.deprecationSource?.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      }
+    }
+
+    const byId = new Map(modelPricing.map((model) => [model.modelId, model]))
+    expect(byId.get('gemini-2.5-flash-lite')?.lifecycleStatus).toBe('transition-recommended')
+    expect(byId.get('deepseek-v4-pro')?.lifecycleStatus).toBe('phasing-out')
+    expect(byId.get('llama-3.3-70b-versatile')?.lifecycleStatus).toBe('deprecated')
+    expect(byId.get('meta-llama/llama-4-scout-17b-16e-instruct')?.lifecycleStatus).toBe(
+      'deprecated',
+    )
+    expect(byId.get('llama-3.1-8b-instant')?.lifecycleStatus).toBe('deprecated')
+  })
 })

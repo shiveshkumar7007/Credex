@@ -35,6 +35,9 @@ export interface LongContextPrice {
   batch?: BatchPrice
 }
 
+export type ModelLifecycleStatus =
+  'active' | 'transition-recommended' | 'phasing-out' | 'deprecated'
+
 export interface ModelPricing {
   provider: PricedProvider
   modelId: string
@@ -49,6 +52,9 @@ export interface ModelPricing {
    */
   stacksBatchWithCaching: boolean
   hasPeakOffPeak?: boolean
+  lifecycleStatus: ModelLifecycleStatus
+  deprecationNote?: string
+  deprecationSource?: PriceSource
   pricingNote?: string
   standard: TokenPrice
   promptCache?: PromptCachePrice
@@ -78,6 +84,7 @@ export const modelPricing = [
     modelId: 'gpt-6.3-astra',
     displayName: 'GPT-6.3 Astra',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'active',
     standard: {
       inputPerMillion: 8,
       outputPerMillion: 40,
@@ -104,6 +111,7 @@ export const modelPricing = [
     modelId: 'gpt-6.2-sol',
     displayName: 'GPT-6.2 Sol',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'active',
     standard: {
       inputPerMillion: 2,
       outputPerMillion: 10,
@@ -130,6 +138,7 @@ export const modelPricing = [
     modelId: 'gpt-6-luna',
     displayName: 'GPT-6 Luna',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'active',
     standard: {
       inputPerMillion: 0.1,
       outputPerMillion: 0.5,
@@ -189,6 +198,7 @@ export const modelPricing = [
     modelId: 'claude-fable-5-2',
     displayName: 'Claude Fable 5.2',
     stacksBatchWithCaching: true,
+    lifecycleStatus: 'active',
     standard: {
       inputPerMillion: 8,
       outputPerMillion: 40,
@@ -221,6 +231,7 @@ export const modelPricing = [
     modelId: 'claude-opus-5-5',
     displayName: 'Claude Opus 5.5',
     stacksBatchWithCaching: true,
+    lifecycleStatus: 'active',
     standard: {
       inputPerMillion: 4,
       outputPerMillion: 20,
@@ -256,6 +267,7 @@ export const modelPricing = [
     modelId: 'claude-sonnet-5-5',
     displayName: 'Claude Sonnet 5.5',
     stacksBatchWithCaching: true,
+    lifecycleStatus: 'active',
     standard: {
       inputPerMillion: 2,
       outputPerMillion: 10,
@@ -291,6 +303,7 @@ export const modelPricing = [
     modelId: 'claude-haiku-5-5',
     displayName: 'Claude Haiku 5.5',
     stacksBatchWithCaching: true,
+    lifecycleStatus: 'active',
     standard: {
       inputPerMillion: 0.1,
       outputPerMillion: 0.5,
@@ -355,6 +368,7 @@ export const modelPricing = [
     modelId: 'gemini-4-carbon',
     displayName: 'Gemini 4 Carbon',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'active',
     pricingNote:
       'Uses implicit caching (95% read discount, no explicit storage fee; 1.25x cache write pricing announced for 2027-01-12).',
     standard: {
@@ -381,6 +395,7 @@ export const modelPricing = [
     modelId: 'gemini-4-hydrogen',
     displayName: 'Gemini 4 Hydrogen',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'active',
     pricingNote:
       'Uses implicit caching (95% read discount, no explicit storage fee; 1.25x cache write pricing announced for 2027-01-12).',
     standard: {
@@ -407,6 +422,13 @@ export const modelPricing = [
     modelId: 'gemini-2.5-flash-lite',
     displayName: 'Gemini 2.5 Flash-Lite',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'transition-recommended',
+    deprecationNote:
+      'Active in Gemini API docs (not deprecated), though Google recommends transitioning new projects to gemini-3.5-flash-lite or gemini-4-hydrogen.',
+    deprecationSource: {
+      sourceUrls: ['https://ai.google.dev/gemini-api/docs/deprecations'],
+      checkedOn: '2026-12-17',
+    },
     pricingNote:
       'Smallest active Gemini tier; explicit context cache storage is $1.00/1M tokens/hour while implicit caching has no storage fee.',
     standard: {
@@ -433,6 +455,7 @@ export const modelPricing = [
     modelId: 'mistral-large-4-0',
     displayName: 'Mistral Large 4',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'active',
     standard: {
       inputPerMillion: 0.7,
       outputPerMillion: 2.1,
@@ -462,6 +485,7 @@ export const modelPricing = [
     modelId: 'mistral-small-4-0-26-03',
     displayName: 'Mistral Small 4',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'active',
     pricingNote:
       'Mistral Batch API provides a flat 50% discount; model-specific prompt caching support on Mistral Small 4 remains TODO: verify.',
     standard: {
@@ -484,6 +508,7 @@ export const modelPricing = [
     modelId: 'ministral-3b-2512',
     displayName: 'Ministral 3 3B',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'active',
     pricingNote:
       'Mistral Batch API provides a flat 50% discount; model-specific prompt caching support on Ministral 3 3B remains TODO: verify.',
     standard: {
@@ -507,6 +532,13 @@ export const modelPricing = [
     displayName: 'DeepSeek V4 Pro',
     stacksBatchWithCaching: false,
     hasPeakOffPeak: true,
+    lifecycleStatus: 'phasing-out',
+    deprecationNote:
+      'DeepSeek release news notes deepseek-v4-pro is being phased out and routed toward DeepSeek-V4.1-Flash.',
+    deprecationSource: {
+      sourceUrls: ['https://api-docs.deepseek.com/news'],
+      checkedOn: '2026-12-17',
+    },
     pricingNote:
       'Stores off-peak rates ($0.66/$1.98, cache read $0.022); peak is 2x during 01:00-04:00 & 06:00-10:00 UTC Mon-Fri. Engine blends at offPeak * (1 + peakShare) with default peakShare = 35/168. DeepSeek lists only 2 active models and no Batch API.',
     standard: {
@@ -527,6 +559,7 @@ export const modelPricing = [
     displayName: 'DeepSeek V4.1 Flash',
     stacksBatchWithCaching: false,
     hasPeakOffPeak: true,
+    lifecycleStatus: 'active',
     pricingNote:
       'Stores off-peak rates ($0.15/$0.60, cache read $0.003); peak is 2x during 01:00-04:00 & 06:00-10:00 UTC Mon-Fri. Engine blends at offPeak * (1 + peakShare) with default peakShare = 35/168. DeepSeek lists only 2 active models and no Batch API.',
     standard: {
@@ -546,6 +579,13 @@ export const modelPricing = [
     modelId: 'llama-3.3-70b-versatile',
     displayName: 'Llama 3.3 70B Versatile (Groq)',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'deprecated',
+    deprecationNote:
+      'Groq deprecation schedule shuts down free and developer-tier access on 2026-08-16 in favor of openai/gpt-oss-120b (enterprise committed-spend contracts unaffected).',
+    deprecationSource: {
+      sourceUrls: ['https://console.groq.com/docs/deprecations'],
+      checkedOn: '2026-12-17',
+    },
     pricingNote:
       'Groq Batch API offers 50% off and does not stack with prompt caching; Llama prompt caching on Groq is TODO: verify (documented explicitly for GPT-OSS).',
     standard: {
@@ -565,6 +605,13 @@ export const modelPricing = [
     modelId: 'meta-llama/llama-4-scout-17b-16e-instruct',
     displayName: 'Llama 4 Scout 17B 16E (Groq)',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'deprecated',
+    deprecationNote:
+      'Groq deprecations documentation lists the Llama 4 Scout preview shutdown date as 2026-07-17 following Meta hosted Llama API wind-down.',
+    deprecationSource: {
+      sourceUrls: ['https://console.groq.com/docs/deprecations'],
+      checkedOn: '2026-12-17',
+    },
     pricingNote:
       'Groq Batch API offers 50% off and does not stack with prompt caching; Llama prompt caching on Groq is TODO: verify.',
     standard: {
@@ -584,6 +631,13 @@ export const modelPricing = [
     modelId: 'llama-3.1-8b-instant',
     displayName: 'Llama 3.1 8B Instant (Groq)',
     stacksBatchWithCaching: false,
+    lifecycleStatus: 'deprecated',
+    deprecationNote:
+      'Groq deprecation schedule shuts down free and developer-tier access on 2026-08-16 in favor of openai/gpt-oss-20b (enterprise committed-spend contracts unaffected).',
+    deprecationSource: {
+      sourceUrls: ['https://console.groq.com/docs/deprecations'],
+      checkedOn: '2026-12-17',
+    },
     pricingNote:
       'Groq Batch API offers 50% off and does not stack with prompt caching; Llama prompt caching on Groq is TODO: verify.',
     standard: {
