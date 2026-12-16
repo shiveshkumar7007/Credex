@@ -77,3 +77,5 @@ First measure request volume, database query latency, and connection counts. The
 5. **Committed capacity last:** Subtract the flat 20% Meterline discount from the remaining spend.
 
 All intermediate arithmetic runs unrounded against a sequential running cost state (`state_i` -> `state_{i+1}`, `saving = state_i - state_{i+1}`). Rounding happens only at the presentation boundary using largest-remainder cent allocation so displayed `current - final` equals the sum of chart lever savings to the exact cent.
+
+Each line and total separates `optimisationSavings` (downgrade + caching + batch + routing) from `meterlineSavings` (the 20% committed-capacity discount). `alreadyEfficient` is evaluated on `optimisationSavings < 5%` of current spend (and `true` for zero spend) so an already-efficient workload is flagged honestly even under `DEFAULT_ENGINE_CONFIG`; `lowSavings` (< $50/month) and `highSavings` (> $1,000/month) continue to evaluate total monthly savings, and the lever chart retains `committedCapacity` as its own bar.

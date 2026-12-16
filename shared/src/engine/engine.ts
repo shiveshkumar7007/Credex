@@ -61,12 +61,21 @@ export function calculateEngine(
     const displayFinal = roundCents(line.finalCost)
     const displaySavings = roundCents(Math.max(0, displayCurrent - displayFinal))
     const reconciledLevers = allocateCentsToTarget(line.savings, displaySavings)
+    const lineOptimisationSavings = roundCents(
+      reconciledLevers.downgrade +
+        reconciledLevers.caching +
+        reconciledLevers.batch +
+        reconciledLevers.routing,
+    )
+    const lineMeterlineSavings = reconciledLevers.committedCapacity
 
     return {
       currentModelId: line.currentModelId,
       recommendedModelId: line.recommendedModelId,
       currentCost: displayCurrent,
       finalCost: displayFinal,
+      optimisationSavings: lineOptimisationSavings,
+      meterlineSavings: lineMeterlineSavings,
       annualSavings: roundCents(displaySavings * 12),
       savings: reconciledLevers,
       reason: line.reason,
@@ -83,7 +92,6 @@ export function calculateEngine(
 
   const unroundedCurrentTotal = unroundedLines.reduce((sum, line) => sum + line.currentCost, 0)
   const unroundedFinalTotal = unroundedLines.reduce((sum, line) => sum + line.finalCost, 0)
-  const unroundedSavingsTotal = Math.max(0, unroundedCurrentTotal - unroundedFinalTotal)
 
   const unroundedPerLever: LeverSavings = unroundedLines.reduce(
     (acc, line) => ({
@@ -95,6 +103,11 @@ export function calculateEngine(
     }),
     zeroLeverSavings(),
   )
+  const unroundedOptimisationTotal =
+    unroundedPerLever.downgrade +
+    unroundedPerLever.caching +
+    unroundedPerLever.batch +
+    unroundedPerLever.routing
 
   const displayCurrentMonthly = roundCents(unroundedCurrentTotal)
   const displayOptimisedMonthly = roundCents(unroundedFinalTotal)
@@ -102,6 +115,13 @@ export function calculateEngine(
     Math.max(0, displayCurrentMonthly - displayOptimisedMonthly),
   )
   const displayPerLever = allocateCentsToTarget(unroundedPerLever, displayMonthlySavings)
+  const displayOptimisationSavings = roundCents(
+    displayPerLever.downgrade +
+      displayPerLever.caching +
+      displayPerLever.batch +
+      displayPerLever.routing,
+  )
+  const displayMeterlineSavings = displayPerLever.committedCapacity
 
   return {
     lines: lineResults,
@@ -109,6 +129,8 @@ export function calculateEngine(
       currentMonthly: displayCurrentMonthly,
       optimisedMonthly: displayOptimisedMonthly,
       monthlySavings: displayMonthlySavings,
+      optimisationSavings: displayOptimisationSavings,
+      meterlineSavings: displayMeterlineSavings,
       annualSavings: roundCents(displayMonthlySavings * 12),
       perLever: displayPerLever,
     },
@@ -116,7 +138,7 @@ export function calculateEngine(
     lowSavings: displayMonthlySavings < 50,
     alreadyEfficient:
       unroundedCurrentTotal === 0 ||
-      unroundedSavingsTotal < unroundedCurrentTotal * ALREADY_EFFICIENT_THRESHOLD,
+      unroundedOptimisationTotal < unroundedCurrentTotal * ALREADY_EFFICIENT_THRESHOLD,
   }
 }
 

@@ -103,10 +103,7 @@ describe('candidate selection, long-context, warnings, and presentation rounding
     expect(line.warnings.some((w) => w.code === 'long-context-applied')).toBe(true)
   })
 
-  it('marks alreadyEfficient when savings are under 5 percent of current spend with default config', () => {
-    // On DEFAULT_ENGINE_CONFIG, committedCapacityDiscount is 20%, so any positive spend saves >= 20%.
-    // With committedCapacityDiscount: 0 on an already-cheapest model, savings = 0 (< 5%).
-    // Also test a line where config yields < 5% savings via a 3% discount:
+  it('marks alreadyEfficient when optimisation savings are under 5 percent using DEFAULT_ENGINE_CONFIG', () => {
     const result = calculateEngine(
       [
         makeLine({
@@ -115,11 +112,10 @@ describe('candidate selection, long-context, warnings, and presentation rounding
           qualityRequirement: 'cheapest-that-works',
         }),
       ],
-      {
-        ...DEFAULT_ENGINE_CONFIG,
-        committedCapacityDiscount: 0.03,
-      },
+      DEFAULT_ENGINE_CONFIG,
     )
+    expect(result.totals.optimisationSavings).toBe(0)
+    expect(result.totals.meterlineSavings).toBe(0.15)
     expect(result.alreadyEfficient).toBe(true)
     expect(result.lowSavings).toBe(true)
   })

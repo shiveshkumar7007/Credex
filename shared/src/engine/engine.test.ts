@@ -197,24 +197,42 @@ describe('cost engine exact behavior and invariants', () => {
     expect(combinedSavings).toBeLessThan(sumIndependent)
   })
 
-  it('returns lowSavings and zero optimization levers for an already-efficient setup using DEFAULT_ENGINE_CONFIG', () => {
+  it('marks alreadyEfficient when optimisationSavings < 5% even with the 20% Meterline discount under DEFAULT_ENGINE_CONFIG', () => {
+    // llama-3.1-8b-instant, 100k req, 1000 in ($0.05/M), 500 out ($0.08/M) = $5.00 + $4.00 = $9.00.
+    // Already cheapest acceptable model -> downgrade=0, caching=0, batch=0, routing=0 -> optimisationSavings = 0 (< 5%).
+    // Meterline committed discount (20% of $9.00) = $1.80 -> monthlySavings = $1.80.
     const efficientLine = makeLine({
       provider: 'groq',
       modelId: 'llama-3.1-8b-instant',
-      requestsPerMonth: 10_000,
+      requestsPerMonth: 100_000,
+      averageInputTokens: 1_000,
+      averageOutputTokens: 500,
       qualityRequirement: 'cheapest-that-works',
     })
     const result = calculateEngine([efficientLine], DEFAULT_ENGINE_CONFIG)
     const output = firstLine(result)
 
     expect(output.recommendedModelId).toBe('llama-3.1-8b-instant')
-    expect(output.savings.downgrade).toBe(0)
-    expect(output.savings.caching).toBe(0)
-    expect(output.savings.batch).toBe(0)
-    expect(output.savings.routing).toBe(0)
+    expect(output.optimisationSavings).toBe(0)
+    expect(output.meterlineSavings).toBe(1.8)
+    expect(result.totals.optimisationSavings).toBe(0)
+    expect(result.totals.meterlineSavings).toBe(1.8)
+    expect(
+      Number((result.totals.optimisationSavings + result.totals.meterlineSavings).toFixed(2)),
+    ).toBe(result.totals.monthlySavings)
+    expect(result.alreadyEfficient).toBe(true)
     expect(result.lowSavings).toBe(true)
 
-    // Zero-spend workload has 0 savings (<5%) and triggers both lowSavings and alreadyEfficient under DEFAULT_ENGINE_CONFIG.
+    const largeOptResult = calculateEngine([makeLine()], DEFAULT_ENGINE_CONFIG)
+    expect(largeOptResult.alreadyEfficient).toBe(false)
+    expect(
+      Number(
+        (
+          largeOptResult.totals.optimisationSavings + largeOptResult.totals.meterlineSavings
+        ).toFixed(2),
+      ),
+    ).toBe(largeOptResult.totals.monthlySavings)
+
     const zeroSpendResult = calculateEngine(
       [makeLine({ requestsPerMonth: 0 })],
       DEFAULT_ENGINE_CONFIG,

@@ -40,6 +40,8 @@ export const engineLineResultSchema = z
     recommendedModelId: modelIdSchema,
     currentCost: z.number().min(0),
     finalCost: z.number().min(0),
+    optimisationSavings: z.number().min(0),
+    meterlineSavings: z.number().min(0),
     annualSavings: z.number().min(0),
     savings: leverSavingsSchema,
     reason: z.string().trim().min(1).max(512),
@@ -56,6 +58,8 @@ export const engineResultSchema = z
         currentMonthly: z.number().min(0),
         optimisedMonthly: z.number().min(0),
         monthlySavings: z.number().min(0),
+        optimisationSavings: z.number().min(0),
+        meterlineSavings: z.number().min(0),
         annualSavings: z.number().min(0),
         perLever: leverSavingsSchema,
       })

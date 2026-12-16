@@ -26,6 +26,8 @@ export interface EngineLineResult {
   recommendedModelId: string
   currentCost: number
   finalCost: number
+  optimisationSavings: number
+  meterlineSavings: number
   annualSavings: number
   savings: LeverSavings
   reason: string
@@ -39,6 +41,8 @@ export interface EngineResult {
     currentMonthly: number
     optimisedMonthly: number
     monthlySavings: number
+    optimisationSavings: number
+    meterlineSavings: number
     annualSavings: number
     perLever: LeverSavings
   }
