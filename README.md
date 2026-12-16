@@ -38,7 +38,16 @@ The API health endpoint is `http://localhost:3000/api/health`; the Vite client p
 
 - Screenshots: to be added after the workload and results flows exist.
 - Demo video: to be added.
-- Deployed URL: to be added; no deployment is available yet.
+- Deployed URL: to be added after the owner creates and deploys the Render web service.
+
+### Render deployment
+
+1. Create a Render Blueprint or New Web Service from this repository.
+2. Use `npm ci && npm run build` as the build command.
+3. Use `npm run start --workspace=server` as the start command.
+4. Set `NODE_ENV=production`, `DATABASE_URL`, `AI_ENABLED=false`, and, only when used, `OPENAI_API_KEY` and `RESEND_API_KEY` in the Render dashboard. Never put secret values in `render.yaml` or Git.
+5. Set the health-check path to `/api/health`.
+6. Free-tier instances sleep; the first request after sleep may be slow.
 
 ## Current limits
 
