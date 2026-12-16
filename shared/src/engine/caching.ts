@@ -1,42 +1,55 @@
 import type { EngineConfig } from './config.js'
-import { modelPricing } from '../pricing.js'
+import { getModelPricing, resolveActiveModelRates } from './current-cost.js'
 import { workloadLineSchema, type WorkloadLine } from '../workload.js'
 
+/**
+ * Prompt caching lever (input side only).
+ *
+ * Assumes an explicit documented cache hit rate (default 0.80) on the
+ * repeated-prefix share of input tokens, subject to the provider's TTL
+ * caveat (for example 5m Anthropic writes or 30m OpenAI writes) so prefixes
+ * must remain warm within that window. Cache misses pay the cache write
+ * price INSTEAD of the standard input price where a write price exists.
+ */
 export function calculateCachingLever(
   line: WorkloadLine,
   modelId: string,
-  costAfterDowngrade: number,
+  costBeforeCaching: number,
   config: EngineConfig,
 ): { costAfterCaching: number; savings: number } {
   const parsed = workloadLineSchema.parse(line)
-  const model = modelPricing.find((candidate) => candidate.modelId === modelId)
-  if (!model) {
-    throw new Error(`Unknown model: ${modelId}`)
+  if (
+    parsed.repeatedPrefixShare === 0 ||
+    parsed.requestsPerMonth === 0 ||
+    parsed.averageInputTokens === 0
+  ) {
+    return { costAfterCaching: costBeforeCaching, savings: 0 }
   }
-  const cache = model.promptCache
+
+  const model = getModelPricing(modelId)
+  const rates = resolveActiveModelRates(model, parsed.averageInputTokens)
+  const cache = rates.promptCache
   if (!cache || cache.readPerMillion === null) {
-    return { costAfterCaching: costAfterDowngrade, savings: 0 }
+    return { costAfterCaching: costBeforeCaching, savings: 0 }
   }
 
-  const repeatedTokens =
+  const cachedTokens =
     parsed.requestsPerMonth * parsed.averageInputTokens * parsed.repeatedPrefixShare
-  const cacheHitTokens = repeatedTokens * config.cacheHitRate
-  const cacheMissTokens = repeatedTokens - cacheHitTokens
+  const cacheHitTokens = cachedTokens * config.cacheHitRate
+  const cacheMissTokens = cachedTokens - cacheHitTokens
 
-  const normalRepeatedInputCost = repeatedTokens * (model.standard.inputPerMillion / 1_000_000)
+  const normalRepeatedInputCost = cachedTokens * (rates.standard.inputPerMillion / 1_000_000)
   const cacheHitCost = cacheHitTokens * (cache.readPerMillion / 1_000_000)
-  const cacheMissCost = cacheMissTokens * (model.standard.inputPerMillion / 1_000_000)
-  const cacheWriteCost =
-    cache.writePerMillion === null ? 0 : cacheMissTokens * (cache.writePerMillion / 1_000_000)
+  // Cache misses pay the write rate INSTEAD of standard input where a write rate exists.
+  const missRatePerMillion = cache.writePerMillion ?? rates.standard.inputPerMillion
+  const cacheMissCost = cacheMissTokens * (missRatePerMillion / 1_000_000)
 
-  const savings = Math.max(
-    0,
-    normalRepeatedInputCost - cacheHitCost - cacheMissCost - cacheWriteCost,
-  )
-  const roundedSavings = Number(savings.toFixed(10))
+  const newRepeatedInputCost = cacheHitCost + cacheMissCost
+  const savings = Math.max(0, normalRepeatedInputCost - newRepeatedInputCost)
+  const costAfterCaching = Math.max(0, costBeforeCaching - savings)
 
   return {
-    costAfterCaching: Math.max(0, Number((costAfterDowngrade - roundedSavings).toFixed(10))),
-    savings: roundedSavings,
+    costAfterCaching,
+    savings: costBeforeCaching - costAfterCaching,
   }
 }
