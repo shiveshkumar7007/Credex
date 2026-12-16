@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_ENGINE_CONFIG } from './config.js'
 import { UnknownModelError } from './current-cost.js'
-import { calculateEngine } from './engine.js'
+import { calculateEngine, calculateEngineLineUnrounded } from './engine.js'
 import type { WorkloadLine } from '../workload.js'
 
 function makeLine(overrides: Partial<WorkloadLine> = {}): WorkloadLine {
@@ -81,6 +81,56 @@ describe('candidate selection, long-context, warnings, and presentation rounding
     expect(line.recommendedModelId).toBe('gemini-2.5-flash-lite')
     expect(line.topOptions[0]?.modelId).toBe('gemini-2.5-flash-lite')
     expect(line.finalCost).toBeLessThan(line.currentCost)
+  })
+
+  it('covers the higher-list-but-cheaper-post-cache-and-batch branch with exact lever-sum reconciliation', () => {
+    // Real pricing-table case where chosenListCost ($105) > currentListCost ($50.80):
+    // Current: llama-3.1-8b-instant ($0.05 in, $0.08 out, no caching, 50% batch):
+    //   1M req * 1000 in + 1M * 10 out = $50.00 + $0.80 = $50.80 list; 50% batchable -> $38.10 post-batch.
+    // Candidate: claude-haiku-5-5 ($0.10 in, $0.50 out, $0.125 5m write, $0.01 read, 50% batch stacking):
+    //   list = $100 + $5 = $105.00 (> $50.80);
+    //   caching: 1000M * (0.8*0.01 + 0.2*0.125)/1M = $33.00 -> saves $67.00 ($38.00 remaining);
+    //   batch (stacks on Anthropic): 0.5 * 0.5 * $38.00 = $9.50 saved -> $28.50 post-batch (< $38.10 and < Gemini Flash-Lite $31.00).
+    // Branch keeps downgrade = 0 and attributes the net $22.30 saving proportionally across caching (67/76.5) and batch (9.5/76.5).
+    const input = makeLine({
+      provider: 'groq',
+      modelId: 'llama-3.1-8b-instant',
+      requestsPerMonth: 1_000_000,
+      averageInputTokens: 1_000,
+      averageOutputTokens: 10,
+      taskType: 'chat',
+      qualityRequirement: 'cheapest-that-works',
+      repeatedPrefixShare: 1,
+      batchableShare: 0.5,
+    })
+
+    const unrounded = calculateEngineLineUnrounded(input, DEFAULT_ENGINE_CONFIG)
+    expect(unrounded.recommendedModelId).toBe('claude-haiku-5-5')
+    expect(unrounded.currentCost).toBeCloseTo(50.8, 10)
+    expect(unrounded.savings.downgrade).toBe(0)
+    expect(unrounded.savings.caching).toBeCloseTo((22.3 * 67) / 76.5, 10)
+    expect(unrounded.savings.batch).toBeCloseTo((22.3 * 9.5) / 76.5, 10)
+    expect(unrounded.finalCost).toBeCloseTo(28.5 * 0.8, 10)
+
+    const leverSum =
+      unrounded.savings.downgrade +
+      unrounded.savings.caching +
+      unrounded.savings.batch +
+      unrounded.savings.routing +
+      unrounded.savings.committedCapacity
+    expect(Math.abs(unrounded.currentCost - unrounded.finalCost - leverSum)).toBeLessThan(1e-10)
+
+    const presented = calculateEngine([input], DEFAULT_ENGINE_CONFIG).lines[0]!
+    const presentedSum = Number(
+      (
+        presented.savings.downgrade +
+        presented.savings.caching +
+        presented.savings.batch +
+        presented.savings.routing +
+        presented.savings.committedCapacity
+      ).toFixed(2),
+    )
+    expect(presentedSum).toBe(Number((presented.currentCost - presented.finalCost).toFixed(2)))
   })
 
   it('applies long-context pricing when averageInputTokens exceeds the model threshold and emits a warning', () => {
