@@ -2,40 +2,65 @@ import { expect, it } from 'vitest'
 import { modelPricing } from './pricing.js'
 
 const sources = modelPricing.flatMap((model) => {
-  const modelSources = [model.standard.source, model.promptCache.source, model.batch.source]
+  const modelSources = [model.standard.source]
 
+  if (model.promptCache) {
+    modelSources.push(model.promptCache.source)
+  }
+  if (model.batch) {
+    modelSources.push(model.batch.source)
+  }
   if (model.longContext) {
-    modelSources.push(
-      model.longContext.standard.source,
-      model.longContext.promptCache.source,
-      model.longContext.batch.source,
-    )
+    modelSources.push(model.longContext.standard.source)
+    if (model.longContext.promptCache) {
+      modelSources.push(model.longContext.promptCache.source)
+    }
+    if (model.longContext.batch) {
+      modelSources.push(model.longContext.batch.source)
+    }
   }
 
   return modelSources
 })
 
 const prices = modelPricing.flatMap((model) => {
-  const modelPrices = [
-    model.standard.inputPerMillion,
-    model.standard.outputPerMillion,
-    model.promptCache.writePerMillion,
-    model.promptCache.readPerMillion,
-    model.batch.inputPerMillion,
-    model.batch.outputPerMillion,
-    model.batch.discountFraction,
-  ]
+  const modelPrices = [model.standard.inputPerMillion, model.standard.outputPerMillion]
 
+  if (model.promptCache) {
+    if (model.promptCache.writePerMillion !== null) {
+      modelPrices.push(model.promptCache.writePerMillion)
+    }
+    if (model.promptCache.readPerMillion !== null) {
+      modelPrices.push(model.promptCache.readPerMillion)
+    }
+  }
+  if (model.batch) {
+    modelPrices.push(
+      model.batch.inputPerMillion,
+      model.batch.outputPerMillion,
+      model.batch.discountFraction,
+    )
+  }
   if (model.longContext) {
     modelPrices.push(
       model.longContext.standard.inputPerMillion,
       model.longContext.standard.outputPerMillion,
-      model.longContext.promptCache.writePerMillion,
-      model.longContext.promptCache.readPerMillion,
-      model.longContext.batch.inputPerMillion,
-      model.longContext.batch.outputPerMillion,
-      model.longContext.batch.discountFraction,
     )
+    if (model.longContext.promptCache) {
+      if (model.longContext.promptCache.writePerMillion !== null) {
+        modelPrices.push(model.longContext.promptCache.writePerMillion)
+      }
+      if (model.longContext.promptCache.readPerMillion !== null) {
+        modelPrices.push(model.longContext.promptCache.readPerMillion)
+      }
+    }
+    if (model.longContext.batch) {
+      modelPrices.push(
+        model.longContext.batch.inputPerMillion,
+        model.longContext.batch.outputPerMillion,
+        model.longContext.batch.discountFraction,
+      )
+    }
   }
 
   return modelPrices
@@ -60,8 +85,10 @@ it('has only finite, non-negative token rates and discount fractions', () => {
   }
 
   for (const model of modelPricing) {
-    expect(model.batch.discountFraction).toBeLessThanOrEqual(1)
-    if (model.longContext) {
+    if (model.batch) {
+      expect(model.batch.discountFraction).toBeLessThanOrEqual(1)
+    }
+    if (model.longContext?.batch) {
       expect(model.longContext.batch.discountFraction).toBeLessThanOrEqual(1)
     }
   }

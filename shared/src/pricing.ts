@@ -1,10 +1,13 @@
 import type { Provider } from './workload.js'
 
-export type PricedProvider = Extract<Provider, 'openai' | 'anthropic'>
+export type PricedProvider = Extract<
+  Provider,
+  'openai' | 'anthropic' | 'google' | 'mistral' | 'deepseek' | 'groq'
+>
 
 export interface PriceSource {
   sourceUrl: string
-  checkedOn: '2026-12-15'
+  checkedOn: '2026-12-15' | '2026-12-16'
 }
 
 export interface TokenPrice {
@@ -14,9 +17,9 @@ export interface TokenPrice {
 }
 
 export interface PromptCachePrice {
-  writePerMillion: number
-  readPerMillion: number
-  writeTtlMinutes: number
+  writePerMillion: number | null
+  readPerMillion: number | null
+  writeTtlMinutes: number | null
   source: PriceSource
 }
 
@@ -27,8 +30,8 @@ export interface BatchPrice extends TokenPrice {
 export interface LongContextPrice {
   promptThresholdTokens: number
   standard: TokenPrice
-  promptCache: PromptCachePrice
-  batch: BatchPrice
+  promptCache?: PromptCachePrice
+  batch?: BatchPrice
 }
 
 export interface ModelPricing {
@@ -36,12 +39,12 @@ export interface ModelPricing {
   modelId: string
   displayName: string
   standard: TokenPrice
-  promptCache: PromptCachePrice
-  batch: BatchPrice
+  promptCache?: PromptCachePrice
+  batch?: BatchPrice
   longContext?: LongContextPrice
 }
 
-const checkedOn = '2026-12-15' as const
+const checkedOn = '2026-12-16' as const
 
 const openAiPricingUrl = 'https://developers.openai.com/api/docs/pricing'
 const openAiCacheUrl = 'https://developers.openai.com/api/docs/guides/prompt-caching'
@@ -58,7 +61,7 @@ export const modelPricing = [
     standard: {
       inputPerMillion: 8,
       outputPerMillion: 40,
-      source: { sourceUrl: openAiPricingUrl, checkedOn },
+      source: { sourceUrl: openAiPricingUrl, checkedOn: '2026-12-15' },
     },
     promptCache: {
       writePerMillion: 10,
@@ -66,14 +69,14 @@ export const modelPricing = [
       writeTtlMinutes: 30,
       source: {
         sourceUrl: `${openAiPricingUrl}; ${openAiCacheUrl}`,
-        checkedOn,
+        checkedOn: '2026-12-15',
       },
     },
     batch: {
       inputPerMillion: 4,
       outputPerMillion: 20,
       discountFraction: 0.5,
-      source: { sourceUrl: openAiBatchUrl, checkedOn },
+      source: { sourceUrl: openAiBatchUrl, checkedOn: '2026-12-15' },
     },
   },
   {
@@ -83,7 +86,7 @@ export const modelPricing = [
     standard: {
       inputPerMillion: 2,
       outputPerMillion: 10,
-      source: { sourceUrl: openAiPricingUrl, checkedOn },
+      source: { sourceUrl: openAiPricingUrl, checkedOn: '2026-12-15' },
     },
     promptCache: {
       writePerMillion: 2.5,
@@ -91,14 +94,14 @@ export const modelPricing = [
       writeTtlMinutes: 30,
       source: {
         sourceUrl: `${openAiPricingUrl}; ${openAiCacheUrl}`,
-        checkedOn,
+        checkedOn: '2026-12-15',
       },
     },
     batch: {
       inputPerMillion: 1,
       outputPerMillion: 5,
       discountFraction: 0.5,
-      source: { sourceUrl: openAiBatchUrl, checkedOn },
+      source: { sourceUrl: openAiBatchUrl, checkedOn: '2026-12-15' },
     },
   },
   {
@@ -108,7 +111,7 @@ export const modelPricing = [
     standard: {
       inputPerMillion: 0.1,
       outputPerMillion: 0.5,
-      source: { sourceUrl: openAiPricingUrl, checkedOn },
+      source: { sourceUrl: openAiPricingUrl, checkedOn: '2026-12-15' },
     },
     promptCache: {
       writePerMillion: 0.125,
@@ -118,14 +121,14 @@ export const modelPricing = [
         sourceUrl:
           'https://developers.openai.com/api/docs/models/gpt-6-luna; ' +
           `${openAiPricingUrl}; ${openAiCacheUrl}`,
-        checkedOn,
+        checkedOn: '2026-12-15',
       },
     },
     batch: {
       inputPerMillion: 0.05,
       outputPerMillion: 0.25,
       discountFraction: 0.5,
-      source: { sourceUrl: openAiBatchUrl, checkedOn },
+      source: { sourceUrl: openAiBatchUrl, checkedOn: '2026-12-15' },
     },
     longContext: {
       promptThresholdTokens: 272_000,
@@ -134,7 +137,7 @@ export const modelPricing = [
         outputPerMillion: 0.75,
         source: {
           sourceUrl: 'https://developers.openai.com/api/docs/models/gpt-6-luna',
-          checkedOn,
+          checkedOn: '2026-12-15',
         },
       },
       promptCache: {
@@ -143,7 +146,7 @@ export const modelPricing = [
         writeTtlMinutes: 30,
         source: {
           sourceUrl: 'https://developers.openai.com/api/docs/models/gpt-6-luna',
-          checkedOn,
+          checkedOn: '2026-12-15',
         },
       },
       batch: {
@@ -152,8 +155,166 @@ export const modelPricing = [
         discountFraction: 0.5,
         source: {
           sourceUrl: `${openAiBatchUrl}; https://developers.openai.com/api/docs/models/gpt-6-luna`,
-          checkedOn,
+          checkedOn: '2026-12-15',
         },
+      },
+    },
+  },
+  {
+    provider: 'google',
+    modelId: 'gemini-2.5-pro',
+    displayName: 'Gemini 2.5 Pro',
+    standard: {
+      inputPerMillion: 1.25,
+      outputPerMillion: 10,
+      source: {
+        sourceUrl: 'https://cloud.google.com/vertex-ai/generative-ai/pricing',
+        checkedOn,
+      },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.125,
+      writeTtlMinutes: null,
+      source: {
+        sourceUrl: 'https://cloud.google.com/vertex-ai/generative-ai/pricing',
+        checkedOn,
+      },
+    },
+  },
+  {
+    provider: 'google',
+    modelId: 'gemini-2.5-flash',
+    displayName: 'Gemini 2.5 Flash',
+    standard: {
+      inputPerMillion: 0.3,
+      outputPerMillion: 2.5,
+      source: {
+        sourceUrl: 'https://cloud.google.com/vertex-ai/generative-ai/pricing',
+        checkedOn,
+      },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.03,
+      writeTtlMinutes: null,
+      source: {
+        sourceUrl: 'https://cloud.google.com/vertex-ai/generative-ai/pricing',
+        checkedOn,
+      },
+    },
+  },
+  {
+    provider: 'google',
+    modelId: 'gemini-2.5-flash-lite',
+    displayName: 'Gemini 2.5 Flash-Lite',
+    standard: {
+      inputPerMillion: 0.1,
+      outputPerMillion: 0.4,
+      source: {
+        sourceUrl: 'https://cloud.google.com/vertex-ai/generative-ai/pricing',
+        checkedOn,
+      },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.01,
+      writeTtlMinutes: null,
+      source: {
+        sourceUrl: 'https://cloud.google.com/vertex-ai/generative-ai/pricing',
+        checkedOn,
+      },
+    },
+  },
+  {
+    provider: 'mistral',
+    modelId: 'mistral-large-4-0',
+    displayName: 'Mistral Large 4',
+    standard: {
+      inputPerMillion: 0.7,
+      outputPerMillion: 2.1,
+      source: {
+        sourceUrl: 'https://docs.mistral.ai/models/mistral-large-4-0',
+        checkedOn,
+      },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.07,
+      writeTtlMinutes: null,
+      source: {
+        sourceUrl: 'https://docs.mistral.ai/models/mistral-large-4-0',
+        checkedOn,
+      },
+    },
+  },
+  {
+    provider: 'mistral',
+    modelId: 'mistral-small-4-0-26-03',
+    displayName: 'Mistral Small 4',
+    standard: {
+      inputPerMillion: 0.15,
+      outputPerMillion: 0.6,
+      source: {
+        sourceUrl: 'https://docs.mistral.ai/models/mistral-small-4-0-26-03',
+        checkedOn,
+      },
+    },
+  },
+  {
+    provider: 'mistral',
+    modelId: 'ministral-3b-2512',
+    displayName: 'Ministral 3 3B',
+    standard: {
+      inputPerMillion: 0.1,
+      outputPerMillion: 0.1,
+      source: {
+        sourceUrl: 'https://docs.mistral.ai/models/ministral-3-3b-25-12',
+        checkedOn,
+      },
+    },
+  },
+  {
+    provider: 'deepseek',
+    modelId: 'deepseek-v4-pro',
+    displayName: 'DeepSeek V4 Pro',
+    standard: {
+      inputPerMillion: 0.66,
+      outputPerMillion: 1.98,
+      source: {
+        sourceUrl: 'https://api-docs.deepseek.com/quick_start/pricing',
+        checkedOn,
+      },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.022,
+      writeTtlMinutes: null,
+      source: {
+        sourceUrl: 'https://api-docs.deepseek.com/quick_start/pricing',
+        checkedOn,
+      },
+    },
+  },
+  {
+    provider: 'deepseek',
+    modelId: 'deepseek-flash',
+    displayName: 'DeepSeek V4.1 Flash',
+    standard: {
+      inputPerMillion: 0.15,
+      outputPerMillion: 0.6,
+      source: {
+        sourceUrl: 'https://api-docs.deepseek.com/quick_start/pricing',
+        checkedOn,
+      },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.003,
+      writeTtlMinutes: null,
+      source: {
+        sourceUrl: 'https://api-docs.deepseek.com/quick_start/pricing',
+        checkedOn,
       },
     },
   },
@@ -166,7 +327,7 @@ export const modelPricing = [
       outputPerMillion: 20,
       source: {
         sourceUrl: `${anthropicPricingUrl}; https://platform.claude.com/docs/en/models/opus-5-5/overview`,
-        checkedOn,
+        checkedOn: '2026-12-15',
       },
     },
     promptCache: {
@@ -176,14 +337,14 @@ export const modelPricing = [
       source: {
         sourceUrl:
           'https://platform.claude.com/docs/en/models/opus-5-5/overview; ' + anthropicCacheUrl,
-        checkedOn,
+        checkedOn: '2026-12-15',
       },
     },
     batch: {
       inputPerMillion: 2,
       outputPerMillion: 10,
       discountFraction: 0.5,
-      source: { sourceUrl: anthropicBatchUrl, checkedOn },
+      source: { sourceUrl: anthropicBatchUrl, checkedOn: '2026-12-15' },
     },
   },
   {
@@ -195,7 +356,7 @@ export const modelPricing = [
       outputPerMillion: 10,
       source: {
         sourceUrl: `${anthropicPricingUrl}; https://platform.claude.com/docs/en/models/sonnet-5-5/overview`,
-        checkedOn,
+        checkedOn: '2026-12-15',
       },
     },
     promptCache: {
@@ -205,14 +366,14 @@ export const modelPricing = [
       source: {
         sourceUrl:
           'https://platform.claude.com/docs/en/models/sonnet-5-5/overview; ' + anthropicCacheUrl,
-        checkedOn,
+        checkedOn: '2026-12-15',
       },
     },
     batch: {
       inputPerMillion: 1,
       outputPerMillion: 5,
       discountFraction: 0.5,
-      source: { sourceUrl: anthropicBatchUrl, checkedOn },
+      source: { sourceUrl: anthropicBatchUrl, checkedOn: '2026-12-15' },
     },
   },
   {
@@ -224,7 +385,7 @@ export const modelPricing = [
       outputPerMillion: 0.5,
       source: {
         sourceUrl: `${anthropicPricingUrl}; https://platform.claude.com/docs/en/models/haiku-5-5/overview`,
-        checkedOn,
+        checkedOn: '2026-12-15',
       },
     },
     promptCache: {
@@ -234,14 +395,14 @@ export const modelPricing = [
       source: {
         sourceUrl:
           'https://platform.claude.com/docs/en/models/haiku-5-5/overview; ' + anthropicCacheUrl,
-        checkedOn,
+        checkedOn: '2026-12-15',
       },
     },
     batch: {
       inputPerMillion: 0.05,
       outputPerMillion: 0.25,
       discountFraction: 0.5,
-      source: { sourceUrl: anthropicBatchUrl, checkedOn },
+      source: { sourceUrl: anthropicBatchUrl, checkedOn: '2026-12-15' },
     },
     longContext: {
       promptThresholdTokens: 100_000,
@@ -250,7 +411,7 @@ export const modelPricing = [
         outputPerMillion: 2.5,
         source: {
           sourceUrl: 'https://platform.claude.com/docs/en/models/haiku-5-5/overview',
-          checkedOn,
+          checkedOn: '2026-12-15',
         },
       },
       promptCache: {
@@ -260,14 +421,14 @@ export const modelPricing = [
         source: {
           sourceUrl:
             'https://platform.claude.com/docs/en/models/haiku-5-5/overview; ' + anthropicCacheUrl,
-          checkedOn,
+          checkedOn: '2026-12-15',
         },
       },
       batch: {
         inputPerMillion: 0.25,
         outputPerMillion: 1.25,
         discountFraction: 0.5,
-        source: { sourceUrl: anthropicBatchUrl, checkedOn },
+        source: { sourceUrl: anthropicBatchUrl, checkedOn: '2026-12-15' },
       },
     },
   },
