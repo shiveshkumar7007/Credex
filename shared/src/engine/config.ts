@@ -1,4 +1,4 @@
-import type { TaskType } from '../workload.js'
+import type { Provider, TaskType } from '../workload.js'
 
 export interface EngineConfig {
   /**
@@ -17,6 +17,12 @@ export interface EngineConfig {
    * default to 0 (skipped) unless explicitly configured by the caller.
    */
   easyRequestShareByTask: Record<TaskType, number>
+  /**
+   * Optional provider allow-list. An empty array allows all priced providers.
+   * When non-empty, only models from allowed providers (plus the current
+   * model if acceptable) are considered for recommendation, routing, and top options.
+   */
+  restrictToProviders: Provider[]
 }
 
 export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
@@ -30,4 +36,5 @@ export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
     'rag-qa': 0.2,
     agentic: 0,
   },
+  restrictToProviders: [],
 }

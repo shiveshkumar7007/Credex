@@ -91,6 +91,13 @@ export function downgradeLine(
   }
 
   const acceptableCandidates = modelPricing.filter((model) => {
+    const providerAllowed =
+      config.restrictToProviders.length === 0 ||
+      config.restrictToProviders.includes(model.provider) ||
+      model.modelId === current.modelId
+    if (!providerAllowed) {
+      return false
+    }
     const tier = getModelTier(model.modelId, parsed.taskType).tier
     return isTierAcceptable(tier, parsed.qualityRequirement, parsed.taskType)
   })

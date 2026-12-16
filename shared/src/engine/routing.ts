@@ -46,7 +46,15 @@ export function calculateRoutingLever(
   }
 
   const smallTargets = modelPricing
-    .filter((model) => getModelTier(model.modelId, parsed.taskType).tier === 'small')
+    .filter((model) => {
+      if (
+        config.restrictToProviders.length > 0 &&
+        !config.restrictToProviders.includes(model.provider)
+      ) {
+        return false
+      }
+      return getModelTier(model.modelId, parsed.taskType).tier === 'small'
+    })
     .map((model) => ({
       modelId: model.modelId,
       costAfterBatch: evaluateCandidatePostBatchCost(parsed, model.modelId, config),

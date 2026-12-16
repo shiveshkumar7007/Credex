@@ -255,6 +255,13 @@ export function calculateEngineLineUnrounded(
 
 function getTopOptionsUnrounded(line: WorkloadLine, config: EngineConfig) {
   const acceptableModels = modelPricing.filter((model) => {
+    const providerAllowed =
+      config.restrictToProviders.length === 0 ||
+      config.restrictToProviders.includes(model.provider) ||
+      model.modelId === line.modelId
+    if (!providerAllowed) {
+      return false
+    }
     const tier = getModelTier(model.modelId, line.taskType).tier
     return isTierAcceptable(tier, line.qualityRequirement, line.taskType)
   })
