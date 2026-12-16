@@ -44,7 +44,7 @@ export const workloadLineSchema = z
   .object({
     provider: providerSchema,
     modelId: modelIdSchema,
-    requestsPerMonth: z.number().int().min(1).max(1_000_000_000),
+    requestsPerMonth: z.number().int().min(0).max(1_000_000_000),
     averageInputTokens: z.number().int().min(0).max(10_000_000),
     averageOutputTokens: z.number().int().min(0).max(10_000_000),
     taskType: taskTypeSchema,
