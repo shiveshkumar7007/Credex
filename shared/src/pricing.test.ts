@@ -66,11 +66,15 @@ const prices = modelPricing.flatMap((model) => {
   return modelPrices
 })
 
-it('has an HTTPS source URL and checked date for every pricing entry', () => {
+it('has valid HTTPS source URLs and ISO checked dates for every pricing entry', () => {
   expect(sources.length).toBeGreaterThan(0)
 
   for (const source of sources) {
-    expect(source.sourceUrl).toMatch(/^https:\/\//)
+    expect(source.sourceUrls.length).toBeGreaterThan(0)
+    for (const url of source.sourceUrls) {
+      const parsedUrl = new URL(url)
+      expect(parsedUrl.protocol).toBe('https:')
+    }
     expect(source.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(Number.isNaN(Date.parse(source.checkedOn))).toBe(false)
   }
