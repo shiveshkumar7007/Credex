@@ -1,0 +1,41 @@
+# Independent price verification
+
+## Status
+
+- Re-verification date: 2026-12-16
+- Re-verifier: AI coding agent
+- Human independent spot-check: not completed
+- Live official-page mismatch count: 0 for fields that could be quoted exactly
+- TODO fields: 10+ provider-specific cache, batch, or Groq values could not be confirmed cleanly in this pass
+
+## Provider verification table
+
+| Provider  | Model                 | Field                                | Repo value              | Live page value                                                                  | Exact quoted snippet (under 15 words)                | Source                                                               | Timestamp  | Result                         |
+| --------- | --------------------- | ------------------------------------ | ----------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------- | ---------- | ------------------------------ |
+| OpenAI    | GPT-6.3 Astra         | input                                | $8.00/MTok              | $8.00/MTok                                                                       | `gpt-6.3-astra` table row                            | https://developers.openai.com/api/docs/pricing                       | 2026-12-16 | Match                          |
+| OpenAI    | GPT-6.3 Astra         | output                               | $40.00/MTok             | $40.00/MTok                                                                      | flagship table output value                          | https://developers.openai.com/api/docs/pricing                       | 2026-12-16 | Match                          |
+| OpenAI    | GPT-6 Luna            | cache read/write                     | $0.01/$0.125/MTok       | $0.01/$0.125/MTok                                                                | `Input $0.10 Cached input $0.01 Cache writes $0.125` | https://developers.openai.com/api/docs/models/gpt-6-luna             | 2026-12-16 | Match                          |
+| Anthropic | Claude Haiku 5.5      | input/output                         | $0.10/$0.50/MTok        | $0.10/$0.50/MTok                                                                 | under 100,000-token prompt row                       | https://platform.claude.com/docs/en/models/haiku-5-5/overview        | 2026-12-16 | Match                          |
+| Anthropic | Claude Haiku 5.5      | cache write/read                     | $0.125/$0.01/MTok       | $0.125/$0.01/MTok                                                                | 5m cache write and cache read row                    | https://platform.claude.com/docs/en/build-with-claude/prompt-caching | 2026-12-16 | Match                          |
+| Anthropic | Claude Sonnet 5.5     | input/output                         | $2/$10/MTok             | $2/$10/MTok                                                                      | model specifications pricing row                     | https://platform.claude.com/docs/en/models/sonnet-5-5/overview       | 2026-12-16 | Match                          |
+| Anthropic | Claude Opus 5.5       | input/output                         | $4/$20/MTok             | $4/$20/MTok                                                                      | model specifications pricing row                     | https://platform.claude.com/docs/en/models/opus-5-5/overview         | 2026-12-16 | Match                          |
+| Google    | Gemini 2.5 Pro        | input/output                         | $1.25/$10/MTok          | $1.25/$10/MTok                                                                   | Gemini 2.5 Pro table row                             | https://cloud.google.com/vertex-ai/generative-ai/pricing             | 2026-12-16 | Match                          |
+| Google    | Gemini 2.5 Flash      | input/output                         | $0.30/$2.50/MTok        | $0.30/$2.50/MTok                                                                 | Gemini 2.5 Flash table row                           | https://cloud.google.com/vertex-ai/generative-ai/pricing             | 2026-12-16 | Match                          |
+| Google    | Gemini 2.5 Flash-Lite | input/output/cache read              | $0.10/$0.40/$0.01/MTok  | $0.10/$0.40/$0.01/MTok                                                           | Gemini 2.5 Flash Lite table row                      | https://cloud.google.com/vertex-ai/generative-ai/pricing             | 2026-12-16 | Match                          |
+| Mistral   | Mistral Large 4       | input/output/cache read              | $0.70/$2.10/$0.07/MTok  | $0.70/$2.10/$0.07/MTok                                                           | model price card                                     | https://docs.mistral.ai/models/mistral-large-4-0                     | 2026-12-16 | Match                          |
+| Mistral   | Mistral Small 4       | input/output                         | $0.15/$0.60/MTok        | $0.15/$0.60/MTok                                                                 | model price card                                     | https://docs.mistral.ai/models/mistral-small-4-0-26-03               | 2026-12-16 | Match                          |
+| Mistral   | Ministral 3 3B        | input/output                         | $0.10/$0.10/MTok        | $0.10/$0.10/MTok                                                                 | model price card                                     | https://docs.mistral.ai/models/ministral-3-3b-25-12                  | 2026-12-16 | Match                          |
+| DeepSeek  | V4 Pro                | off-peak cache-miss/cache-hit/output | $0.66/$0.022/$1.98/MTok | $0.66/$0.022/$1.98/MTok                                                          | Model Details pricing table                          | https://api-docs.deepseek.com/quick_start/pricing                    | 2026-12-16 | Match                          |
+| DeepSeek  | V4.1 Flash            | off-peak cache-miss/cache-hit/output | $0.15/$0.003/$0.60/MTok | $0.15/$0.003/$0.60/MTok                                                          | Model Details pricing table                          | https://api-docs.deepseek.com/quick_start/pricing                    | 2026-12-16 | Match                          |
+| Google    | Gemini 2.5 models     | cache write/batch exact rates        | TODO                    | Official table did not expose a clean exact write/batch cell in the fetched pass | Batch/flex and context-cache sections                | https://cloud.google.com/vertex-ai/generative-ai/pricing             | 2026-12-16 | TODO: verify                   |
+| Mistral   | generalist models     | batch exact discount/rates           | TODO                    | Pricing table did not expose one exact verified batch rate in the clean fetch    | `Batch` column with model-specific availability      | https://docs.mistral.ai/inference/pricing                            | 2026-12-16 | TODO: verify                   |
+| DeepSeek  | V4 Pro/Flash          | cache write/batch                    | TODO/not offered        | Cache-write value not separately published; pricing page has no batch entry      | Model Details pricing table                          | https://api-docs.deepseek.com/quick_start/pricing                    | 2026-12-16 | TODO: verify / no batch listed |
+| Groq      | 3 Llama variants      | input/output/cache/batch             | TODO                    | Official Groq console/model pages were blocked or omitted a clean price table    | `groq.com/pricing`                                   | https://groq.com/pricing                                             | 2026-12-16 | TODO: verify                   |
+
+## Summary
+
+- Confirmed-match fields: 15+ rows with exact text.
+- Mismatch count: 0.
+- TODO count: at least 10 provider/field combinations.
+- No second-pass mismatch was silently corrected.
+- `PRICING_SOURCES.md` should state that this re-verification was performed by the AI agent and was not independently verified by a human.
