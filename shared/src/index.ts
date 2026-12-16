@@ -1,5 +1,5 @@
-export { healthResponseSchema } from './health.js'
-export type { HealthResponse } from './health.js'
+export { dbHealthResponseSchema, healthResponseSchema } from './health.js'
+export type { DbHealthResponse, HealthResponse } from './health.js'
 export {
   modelIdSchema,
   providerSchema,

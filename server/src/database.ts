@@ -1,32 +1,71 @@
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 
-let databasePool: Pool | undefined
+export interface DatabaseConfig {
+  connectionString: string
+  ssl: { rejectUnauthorized: boolean } | false
+}
 
-export function connectToDatabase(): Pool {
-  const databaseUrl = process.env.DATABASE_URL
+export interface DatabaseClient {
+  pool: Pool
+  db: NodePgDatabase
+}
+
+let databaseClient: DatabaseClient | undefined
+
+export function getDatabaseConfig(env: NodeJS.ProcessEnv = process.env): DatabaseConfig {
+  const databaseUrl = env.DATABASE_URL?.trim()
   if (!databaseUrl) {
     throw new Error('DATABASE_URL is required')
   }
 
-  databasePool ??= new Pool({
-    connectionString: databaseUrl,
-    ssl: { rejectUnauthorized: true },
-  })
+  let parsedUrl: URL
+  try {
+    parsedUrl = new URL(databaseUrl)
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL')
+  }
 
-  return databasePool
+  if (parsedUrl.protocol !== 'postgres:' && parsedUrl.protocol !== 'postgresql:') {
+    throw new Error('DATABASE_URL must use postgres:// or postgresql://')
+  }
+
+  const sslMode = parsedUrl.searchParams.get('sslmode')
+  const ssl = sslMode === 'disable' ? false : { rejectUnauthorized: true }
+
+  return {
+    connectionString: databaseUrl,
+    ssl,
+  }
+}
+
+export function connectToDatabase(): DatabaseClient {
+  if (databaseClient) {
+    return databaseClient
+  }
+
+  const config = getDatabaseConfig()
+  const pool = new Pool({
+    connectionString: config.connectionString,
+    ssl: config.ssl,
+  })
+  const db = drizzle(pool)
+
+  databaseClient = { pool, db }
+  return databaseClient
 }
 
 export async function pingDatabase(): Promise<void> {
-  const pool = connectToDatabase()
+  const { pool } = connectToDatabase()
   await pool.query('SELECT 1')
 }
 
 export async function closeDatabaseConnection(): Promise<void> {
-  if (!databasePool) {
+  if (!databaseClient) {
     return
   }
 
-  const poolToClose = databasePool
-  databasePool = undefined
-  await poolToClose.end()
+  const clientToClose = databaseClient
+  databaseClient = undefined
+  await clientToClose.pool.end()
 }

@@ -7,13 +7,24 @@ config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) })
 
 const port = Number.parseInt(process.env.PORT ?? '3000', 10)
 
-async function startServer(): Promise<void> {
-  await pingDatabase()
-  console.log('Connected to Neon Postgres.')
+async function verifyDatabaseStartup(): Promise<void> {
+  try {
+    await pingDatabase()
+    console.log('Connected to Neon Postgres.')
+  } catch (error: unknown) {
+    const errorName = error instanceof Error ? error.name : 'UnknownError'
+    console.error(
+      `Postgres connection failed (${errorName}). Server started without database connectivity; check DATABASE_URL and Neon network settings.`,
+    )
+  }
+}
 
+function startServer(): void {
   const server = app.listen(port, '0.0.0.0', () => {
     console.log(`Credex API listening on port ${port}`)
   })
+
+  void verifyDatabaseStartup()
 
   const shutdown = (): void => {
     server.close(() => {
@@ -32,11 +43,4 @@ async function startServer(): Promise<void> {
   process.once('SIGTERM', shutdown)
 }
 
-void startServer().catch(async (error: unknown) => {
-  const errorName = error instanceof Error ? error.name : 'UnknownError'
-  console.error(
-    `Postgres connection failed (${errorName}). Check DATABASE_URL and Neon network settings.`,
-  )
-  await closeDatabaseConnection()
-  process.exitCode = 1
-})
+startServer()

@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "workspaces": [
+    "shared",
     "client",
-    "server",
-    "shared"
+    "server"
   ],
   "engines": {
     "node": ">=22.12.0"
