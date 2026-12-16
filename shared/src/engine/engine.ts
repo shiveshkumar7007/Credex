@@ -73,7 +73,12 @@ function calculateEngineLine(line: WorkloadLine, config: EngineConfig): EngineLi
     downgrade.costAfterDowngrade,
     config,
   )
-  const batch = calculateBatchLever(parsed, downgrade.recommendedModelId, caching.costAfterCaching)
+  const batch = calculateBatchLever(
+    parsed,
+    downgrade.recommendedModelId,
+    caching.costAfterCaching,
+    config,
+  )
   const routing = calculateRoutingLever(
     parsed,
     downgrade.recommendedModelId,
@@ -125,7 +130,7 @@ function getTopOptions(line: WorkloadLine, config: EngineConfig) {
     .map((model) => {
       const standardCost = costForModel(line, model.modelId)
       const caching = calculateCachingLever(line, model.modelId, standardCost, config)
-      const batch = calculateBatchLever(line, model.modelId, caching.costAfterCaching)
+      const batch = calculateBatchLever(line, model.modelId, caching.costAfterCaching, config)
       const routing = calculateRoutingLever(line, model.modelId, batch.costAfterBatch, config)
       const committed = routing.costAfterRouting * config.committedCapacityDiscount
       const finalCost = Math.max(0, routing.costAfterRouting - committed)
