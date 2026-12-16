@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { calculateBatchLever } from './batch.js'
 import { calculateCachingLever } from './caching.js'
 import { DEFAULT_ENGINE_CONFIG } from './config.js'
-import { UnknownModelError } from './current-cost.js'
+import { ProviderModelMismatchError, UnknownModelError } from './current-cost.js'
 import { costForModel } from './downgrade.js'
 import { calculateEngine, calculateEngineLineUnrounded } from './engine.js'
 import { calculateRoutingLever } from './routing.js'
@@ -239,6 +239,17 @@ describe('cost engine exact behavior and invariants', () => {
     )
     expect(zeroSpendResult.alreadyEfficient).toBe(true)
     expect(zeroSpendResult.lowSavings).toBe(true)
+  })
+
+  it('rejects provider/model mismatches with ProviderModelMismatchError', () => {
+    expect(() =>
+      calculateEngine([
+        makeLine({
+          provider: 'openai',
+          modelId: 'claude-opus-5-5',
+        }),
+      ]),
+    ).toThrow(ProviderModelMismatchError)
   })
 
   it('rejects invalid input, excessive line counts, and unknown models', () => {

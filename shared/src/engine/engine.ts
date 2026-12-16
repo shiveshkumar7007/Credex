@@ -1,7 +1,11 @@
 import { calculateBatchLever } from './batch.js'
 import { calculateCachingLever } from './caching.js'
 import { DEFAULT_ENGINE_CONFIG, type EngineConfig } from './config.js'
-import { getModelPricing, resolveActiveModelRates } from './current-cost.js'
+import {
+  assertProviderMatchesModel,
+  getModelPricing,
+  resolveActiveModelRates,
+} from './current-cost.js'
 import { costForModel, downgradeLine } from './downgrade.js'
 import { calculateRoutingLever } from './routing.js'
 import type {
@@ -54,6 +58,13 @@ export function calculateEngine(
   lines: WorkloadLine[],
   config: EngineConfig = DEFAULT_ENGINE_CONFIG,
 ): EngineResult {
+  if (Array.isArray(lines)) {
+    for (const line of lines) {
+      if (line && typeof line === 'object') {
+        assertProviderMatchesModel(line)
+      }
+    }
+  }
   const parsedLines = workloadLinesSchema.parse(lines)
   const unroundedLines = parsedLines.map((line) => calculateEngineLineUnrounded(line, config))
 
@@ -402,4 +413,8 @@ function zeroLeverSavings(): LeverSavings {
   }
 }
 
-export { calculateCurrentCost, UnknownModelError } from './current-cost.js'
+export {
+  calculateCurrentCost,
+  ProviderModelMismatchError,
+  UnknownModelError,
+} from './current-cost.js'

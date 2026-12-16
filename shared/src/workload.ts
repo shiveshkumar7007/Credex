@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { modelPricing } from './pricing.js'
 
 export const providerSchema = z.enum([
   'openai',
@@ -54,6 +55,16 @@ export const workloadLineSchema = z
     inferred: inferenceFlagsSchema,
   })
   .strict()
+  .superRefine((line, context) => {
+    const knownModel = modelPricing.find((model) => model.modelId === line.modelId)
+    if (knownModel && knownModel.provider !== line.provider) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['provider'],
+        message: `Model ${line.modelId} belongs to ${knownModel.provider}, not ${line.provider}`,
+      })
+    }
+  })
 
 export type Provider = z.infer<typeof providerSchema>
 export type ModelId = z.infer<typeof modelIdSchema>

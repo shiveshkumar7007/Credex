@@ -60,6 +60,16 @@ it('rejects missing per-field inference flags and unknown fields', () => {
   expect(workloadLineSchema.safeParse(withUnknownField).success).toBe(false)
 })
 
+it('rejects a known model paired with the wrong provider', () => {
+  expect(
+    workloadLineSchema.safeParse({
+      ...validWorkloadLine,
+      provider: 'openai',
+      modelId: 'claude-opus-5-5',
+    }).success,
+  ).toBe(false)
+})
+
 it('accepts a zero-request workload for engine zero-cost handling', () => {
   expect(
     workloadLineSchema.safeParse({

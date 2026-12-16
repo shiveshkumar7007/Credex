@@ -17,6 +17,32 @@ export class UnknownModelError extends Error {
   }
 }
 
+export class ProviderModelMismatchError extends Error {
+  readonly provider: string
+  readonly modelId: string
+  readonly expectedProvider: string
+
+  constructor(provider: string, modelId: string, expectedProvider: string) {
+    super(
+      `Provider/model mismatch: model ${modelId} belongs to ${expectedProvider}, not ${provider}`,
+    )
+    this.name = 'ProviderModelMismatchError'
+    this.provider = provider
+    this.modelId = modelId
+    this.expectedProvider = expectedProvider
+  }
+}
+
+export function assertProviderMatchesModel(line: { provider?: unknown; modelId?: unknown }): void {
+  if (typeof line.provider !== 'string' || typeof line.modelId !== 'string') {
+    return
+  }
+  const pricing = modelPricing.find((model) => model.modelId === line.modelId)
+  if (pricing && pricing.provider !== line.provider) {
+    throw new ProviderModelMismatchError(line.provider, line.modelId, pricing.provider)
+  }
+}
+
 export interface ActiveModelRates {
   standard: TokenPrice
   promptCache: PromptCachePrice | undefined
@@ -58,6 +84,7 @@ export function resolveActiveModelRates(
 }
 
 export function calculateCurrentCost(line: WorkloadLine): number {
+  assertProviderMatchesModel(line)
   const parsedLine = workloadLineSchema.parse(line)
   const pricing = getModelPricing(parsedLine.modelId)
   const rates = resolveActiveModelRates(pricing, parsedLine.averageInputTokens)

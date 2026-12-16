@@ -20,7 +20,12 @@ export type {
 } from './pricing.js'
 export { getModelTier, isTierAcceptable, modelTierPlacements } from './tiers.js'
 export type { ModelTierPlacement, QualityTier, TaskTierMap } from './tiers.js'
-export { calculateEngine, calculateCurrentCost, UnknownModelError } from './engine/engine.js'
+export {
+  calculateEngine,
+  calculateCurrentCost,
+  ProviderModelMismatchError,
+  UnknownModelError,
+} from './engine/engine.js'
 export type {
   EngineLineResult,
   EngineResult,
