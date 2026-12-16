@@ -2,9 +2,16 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 import { schema } from './db/schema.js'
 
+const DEFAULT_CONNECTION_TIMEOUT_MS = 5_000
+const DEFAULT_IDLE_TIMEOUT_MS = 30_000
+const DEFAULT_POOL_MAX = 10
+
 export interface DatabaseConfig {
   connectionString: string
   ssl: { rejectUnauthorized: boolean } | false
+  connectionTimeoutMillis: number
+  idleTimeoutMillis: number
+  max: number
 }
 
 export interface DatabaseClient {
@@ -37,6 +44,9 @@ export function getDatabaseConfig(env: NodeJS.ProcessEnv = process.env): Databas
   return {
     connectionString: databaseUrl,
     ssl,
+    connectionTimeoutMillis: DEFAULT_CONNECTION_TIMEOUT_MS,
+    idleTimeoutMillis: DEFAULT_IDLE_TIMEOUT_MS,
+    max: DEFAULT_POOL_MAX,
   }
 }
 
@@ -49,7 +59,15 @@ export function connectToDatabase(): DatabaseClient {
   const pool = new Pool({
     connectionString: config.connectionString,
     ssl: config.ssl,
+    connectionTimeoutMillis: config.connectionTimeoutMillis,
+    idleTimeoutMillis: config.idleTimeoutMillis,
+    max: config.max,
   })
+  pool.on('error', (error: unknown) => {
+    const errorName = error instanceof Error ? error.name : 'UnknownError'
+    console.error(`Postgres pool idle client error (${errorName}).`)
+  })
+
   const db = drizzle(pool, { schema })
 
   databaseClient = { pool, db }
