@@ -69,13 +69,7 @@ export const reportRecordSchema = z
   })
   .strict()
 
-export const spendBandSchema = z.enum([
-  'under-1k',
-  '1k-5k',
-  '5k-25k',
-  '25k-100k',
-  'over-100k',
-])
+export const spendBandSchema = z.enum(['under-1k', '1k-5k', '5k-25k', '25k-100k', 'over-100k'])
 
 export const leadInputSchema = z
   .object({

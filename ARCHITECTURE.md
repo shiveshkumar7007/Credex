@@ -9,8 +9,8 @@ flowchart LR
   API[Express API]
   Shared[Shared Zod schemas]
   Intake[Plain-English intake route\nplanned; server-only LLM call]
-  Engine[Deterministic cost engine\nplanned; no LLM math]
-  Postgres[(Neon Postgres)]
+  Engine[Deterministic cost engine\nimplemented in shared; no LLM math]
+  Postgres[(Neon Postgres\nreports, leads, llm_spend, rate_limits)]
   Report[Public report route\nplanned; sanitized data]
   OG[Dynamic OG image\nplanned]
   Mail[Resend email\nplanned]
@@ -33,7 +33,7 @@ flowchart LR
   Report -->|Run yours| Client
 ```
 
-**Implemented on Day 1:** React/Vite placeholder, Express `GET /api/health`, shared Zod workload schemas, and Neon Postgres connection/ping at server startup. Other diagram components are planned, not current functionality.
+**Implemented through Day 2:** React/Vite placeholder, Express `GET /api/health` (independent of DB) and `GET /api/health/db` (Neon Postgres ping), resilient startup that keeps the HTTP server running if Postgres is temporarily unreachable, Drizzle ORM client and initial SQL migration (`reports`, `leads`, `llm_spend`, `rate_limits`), shared Zod schemas, verified pricing/tier tables, and the deterministic cost engine in `shared`. The intake route, report/lead API routes, UI form/results, email delivery, and OG image endpoint remain planned.
 
 ## Data flow (planned)
 
@@ -48,12 +48,12 @@ flowchart LR
 - **React, Vite, TypeScript, Tailwind:** client-side development with strict typing and utility CSS; the current page is only a placeholder.
 - **Express and Node.js:** a single TypeScript API process can serve routes and, in deployment, the built client.
 - **Shared Zod schemas:** server validation and client types derive from a single source.
-- **Neon Postgres:** a managed, externally hosted database provides durable persistence and server-side document storage; it is a real backend, not browser-only local storage. The assignment permits a backend of the developer's choice, and this project uses the MERN stack.
+- **Neon Postgres and Drizzle ORM (PERN stack — Postgres, Express, React, Node):** switched from MongoDB Atlas on 2026-12-16. Neon Postgres is a real managed backend and fits this application's mixed data model: `jsonb` columns for nested `reports.workload` and `reports.result` payloads, relational `leads` referencing `reports` for funnel queries, atomic `INSERT ... ON CONFLICT DO UPDATE` counters for `llm_spend` and `rate_limits`, and versioned SQL migrations that match the brief's examples. Shared Zod schemas in `/shared` remain the single source of truth for validation.
 - **Vitest, ESLint, and Prettier:** automated tests and consistent static checks run from the monorepo root.
 
 ## Bounded AI cost and latency (planned)
 
-There is no LLM route yet; `AI_ENABLED` defaults to `false`. The planned endpoint will have an input-length cap, per-IP rate limiting, a strict output schema, a timeout, and an atomic Neon Postgres daily spend counter with a hard $5 cap. If disabled, invalid, timed out, or over budget, it will fall back to manual entry. API keys stay server-side.
+There is no LLM route yet; `AI_ENABLED` defaults to `false`. The `llm_spend` table and atomic `recordDailyLlmSpend` SQL guard (`INSERT ... ON CONFLICT DO UPDATE` bounded by a `$5` default daily cap) are implemented in `server/src/db/spend.ts`. The planned intake endpoint will add an input-length cap, per-IP rate limiting via `rate_limits`, a strict output schema, and a timeout. If disabled, invalid, timed out, or over budget, it will fall back to manual entry. API keys stay server-side.
 
 ## Scaling to 10,000 reports per day (future plan)
 

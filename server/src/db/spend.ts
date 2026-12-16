@@ -23,10 +23,7 @@ export interface SpendQueryResultRow {
 }
 
 export interface SpendQueryExecutor {
-  query: (
-    text: string,
-    values?: unknown[],
-  ) => Promise<{ rows: SpendQueryResultRow[] }>
+  query: (text: string, values?: unknown[]) => Promise<{ rows: SpendQueryResultRow[] }>
 }
 
 export interface SpendCapAttemptResult {

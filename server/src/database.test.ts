@@ -18,7 +18,8 @@ describe('getDatabaseConfig', () => {
 
   it('enables verified TLS by default and allows explicit sslmode=disable', () => {
     const neonConfig = getDatabaseConfig({
-      DATABASE_URL: 'postgresql://user:pass@ep-cool-host.us-east-2.aws.neon.tech/credex?sslmode=require',
+      DATABASE_URL:
+        'postgresql://user:pass@ep-cool-host.us-east-2.aws.neon.tech/credex?sslmode=require',
     })
     expect(neonConfig).toEqual({
       connectionString:
