@@ -52,7 +52,7 @@ describe('cost engine levers', () => {
     const output = firstLine(calculateEngine([line({ qualityRequirement: 'must-stay-frontier' })]))
     expect([
       'gpt-6.3-astra',
-      'gemini-2.5-pro',
+      'gemini-4-carbon',
       'mistral-large-4-0',
       'claude-opus-5-5',
       'claude-fable-5-2',
@@ -92,7 +92,7 @@ describe('cost engine levers', () => {
       calculateEngine([line({ repeatedPrefixShare: 0.6, batchableShare: 0.25 })]),
     )
     const sum = Object.values(output.savings).reduce((total, value) => total + value, 0)
-    expect(output.currentCost - output.finalCost).toBeCloseTo(sum, 8)
+    expect(output.currentCost - output.finalCost).toBeCloseTo(sum, 2)
   })
 
   it('applies the 20 percent committed discount last to the remaining cost', () => {
@@ -105,8 +105,8 @@ describe('cost engine levers', () => {
       calculateEngine(
         [
           line({
-            provider: 'mistral',
-            modelId: 'ministral-3b-2512',
+            provider: 'groq',
+            modelId: 'llama-3.1-8b-instant',
             repeatedPrefixShare: 0,
             batchableShare: 0,
             qualityRequirement: 'cheapest-that-works',

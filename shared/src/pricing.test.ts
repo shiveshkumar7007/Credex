@@ -1,5 +1,7 @@
-import { expect, it } from 'vitest'
-import { hostedLlamaTodoModels, modelPricing } from './pricing.js'
+import { describe, expect, it } from 'vitest'
+import { calculateEngine } from './engine/engine.js'
+import { modelPricing } from './pricing.js'
+import type { WorkloadLine } from './workload.js'
 
 const sources = modelPricing.flatMap((model) => {
   const modelSources = [model.standard.source]
@@ -32,6 +34,12 @@ const prices = modelPricing.flatMap((model) => {
     }
     if (model.promptCache.readPerMillion !== null) {
       modelPrices.push(model.promptCache.readPerMillion)
+    }
+    if (
+      model.promptCache.cacheStoragePerMillionPerHour !== undefined &&
+      model.promptCache.cacheStoragePerMillionPerHour !== null
+    ) {
+      modelPrices.push(model.promptCache.cacheStoragePerMillionPerHour)
     }
   }
   if (model.batch) {
@@ -66,50 +74,72 @@ const prices = modelPricing.flatMap((model) => {
   return modelPrices
 })
 
-it('has valid HTTPS source URLs and ISO checked dates for every pricing entry', () => {
-  expect(sources.length).toBeGreaterThan(0)
+describe('pricing catalog', () => {
+  it('has valid HTTPS source URLs and ISO checked dates for every pricing entry', () => {
+    expect(sources.length).toBeGreaterThan(0)
 
-  for (const source of sources) {
-    expect(source.sourceUrls.length).toBeGreaterThan(0)
-    for (const url of source.sourceUrls) {
-      const parsedUrl = new URL(url)
-      expect(parsedUrl.protocol).toBe('https:')
+    for (const source of sources) {
+      expect(source.sourceUrls.length).toBeGreaterThan(0)
+      for (const url of source.sourceUrls) {
+        const parsedUrl = new URL(url)
+        expect(parsedUrl.protocol).toBe('https:')
+      }
+      expect(source.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(Number.isNaN(Date.parse(source.checkedOn))).toBe(false)
     }
-    expect(source.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    expect(Number.isNaN(Date.parse(source.checkedOn))).toBe(false)
-  }
-})
+  })
 
-it('has only finite, non-negative token rates and discount fractions', () => {
-  expect(prices.length).toBeGreaterThan(0)
+  it('has only finite, non-negative token rates and discount fractions', () => {
+    expect(prices.length).toBeGreaterThan(0)
 
-  for (const price of prices) {
-    expect(Number.isFinite(price)).toBe(true)
-    expect(price).toBeGreaterThanOrEqual(0)
-  }
-
-  for (const model of modelPricing) {
-    if (model.batch) {
-      expect(model.batch.discountFraction).toBeLessThanOrEqual(1)
+    for (const price of prices) {
+      expect(Number.isFinite(price)).toBe(true)
+      expect(price).toBeGreaterThanOrEqual(0)
     }
-    if (model.longContext?.batch) {
-      expect(model.longContext.batch.discountFraction).toBeLessThanOrEqual(1)
+
+    for (const model of modelPricing) {
+      if (model.batch) {
+        expect(model.batch.discountFraction).toBeGreaterThanOrEqual(0)
+        expect(model.batch.discountFraction).toBeLessThanOrEqual(1)
+      }
+      if (model.longContext?.batch) {
+        expect(model.longContext.batch.discountFraction).toBeGreaterThanOrEqual(0)
+        expect(model.longContext.batch.discountFraction).toBeLessThanOrEqual(1)
+      }
     }
-  }
-})
+  })
 
-it('covers all six providers while keeping Groq prices explicitly unverified', () => {
-  const coveredProviders = new Set([
-    ...modelPricing.map((model) => model.provider),
-    ...hostedLlamaTodoModels.map((model) => model.provider),
-  ])
+  it('covers all six providers directly in modelPricing including Groq Llama models', () => {
+    const coveredProviders = new Set(modelPricing.map((model) => model.provider))
+    expect(coveredProviders).toEqual(
+      new Set(['openai', 'anthropic', 'google', 'mistral', 'deepseek', 'groq']),
+    )
 
-  expect(coveredProviders).toEqual(
-    new Set(['openai', 'anthropic', 'google', 'mistral', 'deepseek', 'groq']),
-  )
+    const groqLine: WorkloadLine = {
+      provider: 'groq',
+      modelId: 'llama-3.3-70b-versatile',
+      requestsPerMonth: 100_000,
+      averageInputTokens: 1_000,
+      averageOutputTokens: 500,
+      taskType: 'chat',
+      qualityRequirement: 'good-enough',
+      repeatedPrefixShare: 0,
+      batchableShare: 0,
+      inferred: {
+        provider: false,
+        modelId: false,
+        requestsPerMonth: false,
+        averageInputTokens: false,
+        averageOutputTokens: false,
+        taskType: false,
+        qualityRequirement: false,
+        repeatedPrefixShare: false,
+        batchableShare: false,
+      },
+    }
 
-  for (const model of hostedLlamaTodoModels) {
-    expect(model.pricingStatus).toBe('TODO: verify')
-    expect(model.sourceUrl).toMatch(/^https:\/\//)
-  }
+    const result = calculateEngine([groqLine])
+    // 100k * 1000 * $0.59/1M + 100k * 500 * $0.79/1M = $59.00 + $39.50 = $98.50
+    expect(result.totals.currentMonthly).toBe(98.5)
+  })
 })

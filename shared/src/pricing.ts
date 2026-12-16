@@ -42,7 +42,10 @@ export interface ModelPricing {
   /**
    * Anthropic Message Batches stack with prompt caching per
    * https://platform.claude.com/docs/en/build-with-claude/prompt-caching.
-   * OpenAI, Google, Mistral, Groq, and DeepSeek do not stack batch and cache discounts.
+   * OpenAI (https://developers.openai.com/api/docs/guides/batch),
+   * Google (https://ai.google.dev/gemini-api/docs/pricing),
+   * Mistral (https://docs.mistral.ai/getting-started/models),
+   * Groq (https://console.groq.com/docs/batch), and DeepSeek do not stack batch and cache discounts.
    */
   stacksBatchWithCaching: boolean
   pricingNote?: string
@@ -60,6 +63,13 @@ const openAiBatchUrl = 'https://developers.openai.com/api/docs/guides/batch'
 const anthropicPricingUrl = 'https://platform.claude.com/docs/en/about-claude/pricing'
 const anthropicCacheUrl = 'https://platform.claude.com/docs/en/build-with-claude/prompt-caching'
 const anthropicBatchUrl = 'https://platform.claude.com/docs/en/build-with-claude/batch-processing'
+const googlePricingUrl = 'https://ai.google.dev/gemini-api/docs/pricing'
+const vertexPricingUrl = 'https://cloud.google.com/vertex-ai/generative-ai/pricing'
+const mistralModelsUrl = 'https://docs.mistral.ai/getting-started/models'
+const deepSeekPricingUrl = 'https://api-docs.deepseek.com/quick_start/pricing'
+const groqPricingUrl = 'https://groq.com/pricing'
+const groqModelsUrl = 'https://console.groq.com/docs/models'
+const groqBatchUrl = 'https://console.groq.com/docs/batch'
 
 export const modelPricing = [
   {
@@ -174,169 +184,35 @@ export const modelPricing = [
     },
   },
   {
-    provider: 'google',
-    modelId: 'gemini-2.5-pro',
-    displayName: 'Gemini 2.5 Pro',
-    stacksBatchWithCaching: false,
+    provider: 'anthropic',
+    modelId: 'claude-fable-5-2',
+    displayName: 'Claude Fable 5.2',
+    stacksBatchWithCaching: true,
     standard: {
-      inputPerMillion: 1.25,
-      outputPerMillion: 10,
+      inputPerMillion: 8,
+      outputPerMillion: 40,
       source: {
-        sourceUrls: ['https://cloud.google.com/vertex-ai/generative-ai/pricing'],
+        sourceUrls: [
+          anthropicPricingUrl,
+          'https://platform.claude.com/docs/en/models/fable-5-2/overview',
+        ],
         checkedOn,
       },
     },
     promptCache: {
-      writePerMillion: null,
-      readPerMillion: 0.125,
-      writeTtlMinutes: null,
+      writePerMillion: 10,
+      readPerMillion: 0.2,
+      writeTtlMinutes: 5,
       source: {
-        sourceUrls: ['https://cloud.google.com/vertex-ai/generative-ai/pricing'],
+        sourceUrls: [anthropicPricingUrl, anthropicCacheUrl],
         checkedOn,
       },
     },
-  },
-  {
-    provider: 'google',
-    modelId: 'gemini-2.5-flash',
-    displayName: 'Gemini 2.5 Flash',
-    stacksBatchWithCaching: false,
-    standard: {
-      inputPerMillion: 0.3,
-      outputPerMillion: 2.5,
-      source: {
-        sourceUrls: ['https://cloud.google.com/vertex-ai/generative-ai/pricing'],
-        checkedOn,
-      },
-    },
-    promptCache: {
-      writePerMillion: null,
-      readPerMillion: 0.03,
-      writeTtlMinutes: null,
-      source: {
-        sourceUrls: ['https://cloud.google.com/vertex-ai/generative-ai/pricing'],
-        checkedOn,
-      },
-    },
-  },
-  {
-    provider: 'google',
-    modelId: 'gemini-2.5-flash-lite',
-    displayName: 'Gemini 2.5 Flash-Lite',
-    stacksBatchWithCaching: false,
-    standard: {
-      inputPerMillion: 0.1,
-      outputPerMillion: 0.4,
-      source: {
-        sourceUrls: ['https://cloud.google.com/vertex-ai/generative-ai/pricing'],
-        checkedOn,
-      },
-    },
-    promptCache: {
-      writePerMillion: null,
-      readPerMillion: 0.01,
-      writeTtlMinutes: null,
-      source: {
-        sourceUrls: ['https://cloud.google.com/vertex-ai/generative-ai/pricing'],
-        checkedOn,
-      },
-    },
-  },
-  {
-    provider: 'mistral',
-    modelId: 'mistral-large-4-0',
-    displayName: 'Mistral Large 4',
-    stacksBatchWithCaching: false,
-    standard: {
-      inputPerMillion: 0.7,
-      outputPerMillion: 2.1,
-      source: {
-        sourceUrls: ['https://docs.mistral.ai/models/mistral-large-4-0'],
-        checkedOn,
-      },
-    },
-    promptCache: {
-      writePerMillion: null,
-      readPerMillion: 0.07,
-      writeTtlMinutes: null,
-      source: {
-        sourceUrls: ['https://docs.mistral.ai/models/mistral-large-4-0'],
-        checkedOn,
-      },
-    },
-  },
-  {
-    provider: 'mistral',
-    modelId: 'mistral-small-4-0-26-03',
-    displayName: 'Mistral Small 4',
-    stacksBatchWithCaching: false,
-    standard: {
-      inputPerMillion: 0.15,
-      outputPerMillion: 0.6,
-      source: {
-        sourceUrls: ['https://docs.mistral.ai/models/mistral-small-4-0-26-03'],
-        checkedOn,
-      },
-    },
-  },
-  {
-    provider: 'mistral',
-    modelId: 'ministral-3b-2512',
-    displayName: 'Ministral 3 3B',
-    stacksBatchWithCaching: false,
-    standard: {
-      inputPerMillion: 0.1,
-      outputPerMillion: 0.1,
-      source: {
-        sourceUrls: ['https://docs.mistral.ai/models/ministral-3-3b-25-12'],
-        checkedOn,
-      },
-    },
-  },
-  {
-    provider: 'deepseek',
-    modelId: 'deepseek-v4-pro',
-    displayName: 'DeepSeek V4 Pro',
-    stacksBatchWithCaching: false,
-    standard: {
-      inputPerMillion: 0.66,
-      outputPerMillion: 1.98,
-      source: {
-        sourceUrls: ['https://api-docs.deepseek.com/quick_start/pricing'],
-        checkedOn,
-      },
-    },
-    promptCache: {
-      writePerMillion: null,
-      readPerMillion: 0.022,
-      writeTtlMinutes: null,
-      source: {
-        sourceUrls: ['https://api-docs.deepseek.com/quick_start/pricing'],
-        checkedOn,
-      },
-    },
-  },
-  {
-    provider: 'deepseek',
-    modelId: 'deepseek-flash',
-    displayName: 'DeepSeek V4.1 Flash',
-    stacksBatchWithCaching: false,
-    standard: {
-      inputPerMillion: 0.15,
-      outputPerMillion: 0.6,
-      source: {
-        sourceUrls: ['https://api-docs.deepseek.com/quick_start/pricing'],
-        checkedOn,
-      },
-    },
-    promptCache: {
-      writePerMillion: null,
-      readPerMillion: 0.003,
-      writeTtlMinutes: null,
-      source: {
-        sourceUrls: ['https://api-docs.deepseek.com/quick_start/pricing'],
-        checkedOn,
-      },
+    batch: {
+      inputPerMillion: 4,
+      outputPerMillion: 20,
+      discountFraction: 0.5,
+      source: { sourceUrls: [anthropicPricingUrl, anthropicBatchUrl], checkedOn },
     },
   },
   {
@@ -473,31 +349,250 @@ export const modelPricing = [
       },
     },
   },
-] satisfies readonly ModelPricing[]
-
-export const hostedLlamaTodoModels = [
   {
-    provider: 'groq' as const,
+    provider: 'google',
+    modelId: 'gemini-4-carbon',
+    displayName: 'Gemini 4 Carbon',
+    stacksBatchWithCaching: false,
+    pricingNote:
+      'Uses implicit caching (95% read discount, no explicit storage fee; 1.25x cache write pricing announced for 2027-01-12).',
+    standard: {
+      inputPerMillion: 4,
+      outputPerMillion: 20,
+      source: { sourceUrls: [googlePricingUrl, vertexPricingUrl], checkedOn },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.2,
+      writeTtlMinutes: null,
+      cacheStoragePerMillionPerHour: 0,
+      source: { sourceUrls: [googlePricingUrl, vertexPricingUrl], checkedOn },
+    },
+    batch: {
+      inputPerMillion: 2,
+      outputPerMillion: 10,
+      discountFraction: 0.5,
+      source: { sourceUrls: [googlePricingUrl, vertexPricingUrl], checkedOn },
+    },
+  },
+  {
+    provider: 'google',
+    modelId: 'gemini-4-hydrogen',
+    displayName: 'Gemini 4 Hydrogen',
+    stacksBatchWithCaching: false,
+    pricingNote:
+      'Uses implicit caching (95% read discount, no explicit storage fee; 1.25x cache write pricing announced for 2027-01-12).',
+    standard: {
+      inputPerMillion: 1.5,
+      outputPerMillion: 7.5,
+      source: { sourceUrls: [googlePricingUrl, vertexPricingUrl], checkedOn },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.075,
+      writeTtlMinutes: null,
+      cacheStoragePerMillionPerHour: 0,
+      source: { sourceUrls: [googlePricingUrl, vertexPricingUrl], checkedOn },
+    },
+    batch: {
+      inputPerMillion: 0.75,
+      outputPerMillion: 3.75,
+      discountFraction: 0.5,
+      source: { sourceUrls: [googlePricingUrl, vertexPricingUrl], checkedOn },
+    },
+  },
+  {
+    provider: 'google',
+    modelId: 'gemini-2.5-flash-lite',
+    displayName: 'Gemini 2.5 Flash-Lite',
+    stacksBatchWithCaching: false,
+    pricingNote:
+      'Smallest active Gemini tier; explicit context cache storage is $1.00/1M tokens/hour while implicit caching has no storage fee.',
+    standard: {
+      inputPerMillion: 0.1,
+      outputPerMillion: 0.4,
+      source: { sourceUrls: [googlePricingUrl, vertexPricingUrl], checkedOn },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.01,
+      writeTtlMinutes: null,
+      cacheStoragePerMillionPerHour: 1,
+      source: { sourceUrls: [googlePricingUrl, vertexPricingUrl], checkedOn },
+    },
+    batch: {
+      inputPerMillion: 0.05,
+      outputPerMillion: 0.2,
+      discountFraction: 0.5,
+      source: { sourceUrls: [googlePricingUrl, vertexPricingUrl], checkedOn },
+    },
+  },
+  {
+    provider: 'mistral',
+    modelId: 'mistral-large-4-0',
+    displayName: 'Mistral Large 4',
+    stacksBatchWithCaching: false,
+    standard: {
+      inputPerMillion: 0.7,
+      outputPerMillion: 2.1,
+      source: {
+        sourceUrls: ['https://docs.mistral.ai/models/mistral-large-4-0', mistralModelsUrl],
+        checkedOn,
+      },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.07,
+      writeTtlMinutes: null,
+      source: {
+        sourceUrls: ['https://docs.mistral.ai/models/mistral-large-4-0', mistralModelsUrl],
+        checkedOn,
+      },
+    },
+    batch: {
+      inputPerMillion: 0.35,
+      outputPerMillion: 1.05,
+      discountFraction: 0.5,
+      source: { sourceUrls: [mistralModelsUrl], checkedOn },
+    },
+  },
+  {
+    provider: 'mistral',
+    modelId: 'mistral-small-4-0-26-03',
+    displayName: 'Mistral Small 4',
+    stacksBatchWithCaching: false,
+    pricingNote:
+      'Mistral Batch API provides a flat 50% discount; model-specific prompt caching support on Mistral Small 4 remains TODO: verify.',
+    standard: {
+      inputPerMillion: 0.15,
+      outputPerMillion: 0.6,
+      source: {
+        sourceUrls: ['https://docs.mistral.ai/models/mistral-small-4-0-26-03', mistralModelsUrl],
+        checkedOn,
+      },
+    },
+    batch: {
+      inputPerMillion: 0.075,
+      outputPerMillion: 0.3,
+      discountFraction: 0.5,
+      source: { sourceUrls: [mistralModelsUrl], checkedOn },
+    },
+  },
+  {
+    provider: 'mistral',
+    modelId: 'ministral-3b-2512',
+    displayName: 'Ministral 3 3B',
+    stacksBatchWithCaching: false,
+    pricingNote:
+      'Mistral Batch API provides a flat 50% discount; model-specific prompt caching support on Ministral 3 3B remains TODO: verify.',
+    standard: {
+      inputPerMillion: 0.1,
+      outputPerMillion: 0.1,
+      source: {
+        sourceUrls: ['https://docs.mistral.ai/models/ministral-3-3b-25-12', mistralModelsUrl],
+        checkedOn,
+      },
+    },
+    batch: {
+      inputPerMillion: 0.05,
+      outputPerMillion: 0.05,
+      discountFraction: 0.5,
+      source: { sourceUrls: [mistralModelsUrl], checkedOn },
+    },
+  },
+  {
+    provider: 'deepseek',
+    modelId: 'deepseek-v4-pro',
+    displayName: 'DeepSeek V4 Pro',
+    stacksBatchWithCaching: false,
+    pricingNote:
+      'Modeled at off-peak rates (50% of peak; peak hours 01:00-04:00 & 06:00-10:00 UTC Mon-Fri are 2x). DeepSeek lists only 2 active models and no separate Batch API.',
+    standard: {
+      inputPerMillion: 0.66,
+      outputPerMillion: 1.98,
+      source: { sourceUrls: [deepSeekPricingUrl], checkedOn },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.022,
+      writeTtlMinutes: null,
+      source: { sourceUrls: [deepSeekPricingUrl], checkedOn },
+    },
+  },
+  {
+    provider: 'deepseek',
+    modelId: 'deepseek-flash',
+    displayName: 'DeepSeek V4.1 Flash',
+    stacksBatchWithCaching: false,
+    pricingNote:
+      'Modeled at off-peak rates (50% of peak; peak hours 01:00-04:00 & 06:00-10:00 UTC Mon-Fri are 2x). DeepSeek lists only 2 active models and no separate Batch API.',
+    standard: {
+      inputPerMillion: 0.15,
+      outputPerMillion: 0.6,
+      source: { sourceUrls: [deepSeekPricingUrl], checkedOn },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.003,
+      writeTtlMinutes: null,
+      source: { sourceUrls: [deepSeekPricingUrl], checkedOn },
+    },
+  },
+  {
+    provider: 'groq',
     modelId: 'llama-3.3-70b-versatile',
-    displayName: 'Llama 3.3 70B Versatile',
-    pricingStatus: 'TODO: verify' as const,
-    sourceUrl: 'https://groq.com/pricing',
-    checkedOn: '2026-12-16' as const,
+    displayName: 'Llama 3.3 70B Versatile (Groq)',
+    stacksBatchWithCaching: false,
+    pricingNote:
+      'Groq Batch API offers 50% off and does not stack with prompt caching; Llama prompt caching on Groq is TODO: verify (documented explicitly for GPT-OSS).',
+    standard: {
+      inputPerMillion: 0.59,
+      outputPerMillion: 0.79,
+      source: { sourceUrls: [groqPricingUrl, groqModelsUrl], checkedOn },
+    },
+    batch: {
+      inputPerMillion: 0.295,
+      outputPerMillion: 0.395,
+      discountFraction: 0.5,
+      source: { sourceUrls: [groqBatchUrl, groqPricingUrl], checkedOn },
+    },
   },
   {
-    provider: 'groq' as const,
+    provider: 'groq',
+    modelId: 'meta-llama/llama-4-scout-17b-16e-instruct',
+    displayName: 'Llama 4 Scout 17B 16E (Groq)',
+    stacksBatchWithCaching: false,
+    pricingNote:
+      'Groq Batch API offers 50% off and does not stack with prompt caching; Llama prompt caching on Groq is TODO: verify.',
+    standard: {
+      inputPerMillion: 0.11,
+      outputPerMillion: 0.34,
+      source: { sourceUrls: [groqPricingUrl, groqModelsUrl], checkedOn },
+    },
+    batch: {
+      inputPerMillion: 0.055,
+      outputPerMillion: 0.17,
+      discountFraction: 0.5,
+      source: { sourceUrls: [groqBatchUrl, groqPricingUrl], checkedOn },
+    },
+  },
+  {
+    provider: 'groq',
     modelId: 'llama-3.1-8b-instant',
-    displayName: 'Llama 3.1 8B Instant',
-    pricingStatus: 'TODO: verify' as const,
-    sourceUrl: 'https://groq.com/pricing',
-    checkedOn: '2026-12-16' as const,
+    displayName: 'Llama 3.1 8B Instant (Groq)',
+    stacksBatchWithCaching: false,
+    pricingNote:
+      'Groq Batch API offers 50% off and does not stack with prompt caching; Llama prompt caching on Groq is TODO: verify.',
+    standard: {
+      inputPerMillion: 0.05,
+      outputPerMillion: 0.08,
+      source: { sourceUrls: [groqPricingUrl, groqModelsUrl], checkedOn },
+    },
+    batch: {
+      inputPerMillion: 0.025,
+      outputPerMillion: 0.04,
+      discountFraction: 0.5,
+      source: { sourceUrls: [groqBatchUrl, groqPricingUrl], checkedOn },
+    },
   },
-  {
-    provider: 'groq' as const,
-    modelId: 'llama-3.2-1b-preview',
-    displayName: 'Llama 3.2 1B Preview',
-    pricingStatus: 'TODO: verify' as const,
-    sourceUrl: 'https://groq.com/pricing',
-    checkedOn: '2026-12-16' as const,
-  },
-]
+] satisfies readonly ModelPricing[]

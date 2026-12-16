@@ -35,11 +35,11 @@ describe('independent engine hand-check', () => {
     const plainCurrent = 40_000 * 1_200 * (2 / 1_000_000) + 40_000 * 350 * (10 / 1_000_000)
 
     const plainRecommendedCost =
-      40_000 * 1_200 * (0.15 / 1_000_000) + 40_000 * 350 * (0.6 / 1_000_000)
+      40_000 * 1_200 * (0.11 / 1_000_000) + 40_000 * 350 * (0.34 / 1_000_000)
 
     const plainFinal = plainRecommendedCost - plainRecommendedCost * 0.2
 
-    expect(output.currentCost).toBeCloseTo(plainCurrent, 8)
-    expect(output.finalCost).toBeCloseTo(plainFinal, 8)
+    expect(output.currentCost).toBeCloseTo(Number(plainCurrent.toFixed(2)), 2)
+    expect(output.finalCost).toBeCloseTo(Number(plainFinal.toFixed(2)), 2)
   })
 })

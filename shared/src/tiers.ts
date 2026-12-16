@@ -36,20 +36,35 @@ export const modelTierPlacements: Readonly<Record<ModelId, TaskTierMap>> = {
     'https://developers.openai.com/api/docs/models/gpt-6-luna',
     'Provider describes the model as efficient and high-volume; judgment: small and best for easy workloads.',
   ),
-  'gemini-2.5-pro': createPlacement(
+  'gemini-4-carbon': createPlacement(
     'frontier',
-    'https://cloud.google.com/vertex-ai/generative-ai/pricing',
-    'Strongest selected Gemini tier; judgment: frontier for all task types.',
+    'https://ai.google.dev/gemini-api/docs/models',
+    'Google flagship frontier reasoning model; judgment: frontier for all task types.',
   ),
-  'gemini-2.5-flash': createPlacement(
+  'gemini-4-hydrogen': createPlacement(
     'mid',
-    'https://cloud.google.com/vertex-ai/generative-ai/pricing',
-    'Judgment: balanced model in the selected Gemini three-model set.',
+    'https://ai.google.dev/gemini-api/docs/models',
+    'Google balanced Gemini 4 tier; judgment: mid across task types.',
   ),
   'gemini-2.5-flash-lite': createPlacement(
     'small',
-    'https://cloud.google.com/vertex-ai/generative-ai/pricing',
-    'Judgment: smallest selected Gemini model; suitable for easy workloads.',
+    'https://ai.google.dev/gemini-api/docs/models',
+    'Smallest active Gemini Flash-Lite class; suitable for easy workloads.',
+  ),
+  'llama-3.3-70b-versatile': createPlacement(
+    'mid',
+    'https://console.groq.com/docs/models',
+    'Largest Llama model in Groq hosted set; mid-tier relative to frontier proprietary models.',
+  ),
+  'meta-llama/llama-4-scout-17b-16e-instruct': createPlacement(
+    'mid',
+    'https://console.groq.com/docs/models',
+    'MoE Llama 4 Scout hosted on Groq; judgment: mid-tier balanced cost/quality.',
+  ),
+  'llama-3.1-8b-instant': createPlacement(
+    'small',
+    'https://console.groq.com/docs/models',
+    'Fast 8B Llama model on Groq; small-tier for high-volume easy tasks.',
   ),
   'mistral-large-4-0': createTierPlacement(
     'https://docs.mistral.ai/models/mistral-large-4-0',
