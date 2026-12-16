@@ -1,59 +1,74 @@
+import { calculateBatchLever } from './batch.js'
+import { calculateCachingLever } from './caching.js'
 import type { EngineConfig } from './config.js'
+import { getModelPricing, resolveActiveModelRates } from './current-cost.js'
 import { modelPricing } from '../pricing.js'
 import { getModelTier } from '../tiers.js'
 import { workloadLineSchema, type WorkloadLine } from '../workload.js'
-import { costForModel } from './downgrade.js'
 
-export function calculateRoutingLever(
+function evaluateCandidatePostBatchCost(
   line: WorkloadLine,
   modelId: string,
+  config: EngineConfig,
+): number {
+  const pricing = getModelPricing(modelId)
+  const rates = resolveActiveModelRates(pricing, line.averageInputTokens)
+  const listCost =
+    line.requestsPerMonth * line.averageInputTokens * (rates.standard.inputPerMillion / 1_000_000) +
+    line.requestsPerMonth * line.averageOutputTokens * (rates.standard.outputPerMillion / 1_000_000)
+  const cached = calculateCachingLever(line, modelId, listCost, config)
+  const batched = calculateBatchLever(line, modelId, cached.costAfterCaching, config)
+  return batched.costAfterBatch
+}
+
+/**
+ * Routing lever: routes a conservative task-specific easy share of requests to
+ * the cheapest model whose tier for that task is `small`.
+ *
+ * Skips routing for `must-stay-frontier` workloads, for task types configured with
+ * 0 easy share (including `code-generation` and `agentic` by default), and when
+ * the chosen model is already as cheap as or cheaper than the small target.
+ */
+export function calculateRoutingLever(
+  line: WorkloadLine,
+  chosenModelId: string,
   costAfterBatch: number,
   config: EngineConfig,
 ): { costAfterRouting: number; savings: number } {
   const parsed = workloadLineSchema.parse(line)
-
-  const candidates = modelPricing.filter((model) => {
-    const tier = getModelTier(model.modelId, parsed.taskType).tier
-
-    if (parsed.qualityRequirement === 'must-stay-frontier') {
-      return tier === 'frontier'
-    }
-    if (parsed.qualityRequirement === 'good-enough') {
-      return tier === 'frontier' || tier === 'mid'
-    }
-
-    if (parsed.taskType === 'code-generation' || parsed.taskType === 'agentic') {
-      return tier === 'frontier' || tier === 'mid'
-    }
-    return true
-  })
-
-  const smallest = candidates
-    .map((model) => ({ modelId: model.modelId, cost: costForModel(parsed, model.modelId) }))
-    .sort((left, right) => left.cost - right.cost)[0]
-
-  if (!smallest || smallest.modelId === modelId) {
+  if (parsed.requestsPerMonth === 0 || parsed.qualityRequirement === 'must-stay-frontier') {
     return { costAfterRouting: costAfterBatch, savings: 0 }
   }
 
-  const stepModel = modelPricing.find((model) => model.modelId === modelId)
-  if (!stepModel) {
-    throw new Error(`Unknown model: ${modelId}`)
-  }
-
-  const stepCost = costForModel(parsed, modelId)
   const easyShare = config.easyRequestShareByTask[parsed.taskType]
-  if (stepCost <= 0 || easyShare <= 0) {
+  if (easyShare <= 0) {
     return { costAfterRouting: costAfterBatch, savings: 0 }
   }
 
-  const easyRequestCost = costAfterBatch * easyShare
-  const stepToSmallRatio = smallest.cost / stepCost
-  const savings = Math.max(0, easyRequestCost * (1 - stepToSmallRatio))
-  const roundedSavings = Number(savings.toFixed(10))
+  const smallTargets = modelPricing
+    .filter((model) => getModelTier(model.modelId, parsed.taskType).tier === 'small')
+    .map((model) => ({
+      modelId: model.modelId,
+      costAfterBatch: evaluateCandidatePostBatchCost(parsed, model.modelId, config),
+    }))
+    .sort((left, right) => left.costAfterBatch - right.costAfterBatch)
+
+  const cheapestSmall = smallTargets[0]
+  if (!cheapestSmall || cheapestSmall.modelId === chosenModelId) {
+    return { costAfterRouting: costAfterBatch, savings: 0 }
+  }
+
+  if (cheapestSmall.costAfterBatch >= costAfterBatch) {
+    return { costAfterRouting: costAfterBatch, savings: 0 }
+  }
+
+  const costAfterRouting = Math.max(
+    0,
+    (1 - easyShare) * costAfterBatch + easyShare * cheapestSmall.costAfterBatch,
+  )
 
   return {
-    costAfterRouting: Math.max(0, Number((costAfterBatch - roundedSavings).toFixed(10))),
-    savings: roundedSavings,
+    costAfterRouting,
+    savings: costAfterBatch - costAfterRouting,
   }
 }

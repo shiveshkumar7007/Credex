@@ -36,8 +36,10 @@ describe('independent engine hand-check', () => {
 
     const plainRecommendedCost =
       40_000 * 1_200 * (0.11 / 1_000_000) + 40_000 * 350 * (0.34 / 1_000_000)
+    const plainSmallCost = 40_000 * 1_200 * (0.05 / 1_000_000) + 40_000 * 350 * (0.08 / 1_000_000)
+    const plainAfterRouting = plainRecommendedCost - 0.2 * (plainRecommendedCost - plainSmallCost)
 
-    const plainFinal = plainRecommendedCost - plainRecommendedCost * 0.2
+    const plainFinal = plainAfterRouting - plainAfterRouting * 0.2
 
     expect(output.currentCost).toBeCloseTo(Number(plainCurrent.toFixed(2)), 2)
     expect(output.finalCost).toBeCloseTo(Number(plainFinal.toFixed(2)), 2)
