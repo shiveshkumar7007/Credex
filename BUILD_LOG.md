@@ -1,12 +1,12 @@
 ## Day 1 — 2026-12-15
 
-**Hours worked:** ~2.5 hours (`20:19:21 - 17:47:10 = 2h 32m 11s`, derived from first commit `e4f12ab` to last commit `1077083` on 2026-12-15; owner to confirm)
+**Hours worked:** TODO: owner to fill
 **Shipped today:** Local and GitHub repository setup, ignore rules, npm workspaces, strict TypeScript/ESLint/Prettier, React/Vite/Tailwind placeholder, Express health endpoint, Vitest setup and tests, GitHub Actions CI, shared workload Zod schemas, a MongoDB Atlas connection test, required documentation skeletons, and the customer interview kit.
 **Learned:** An exposed MongoDB credential in chat had to be rotated by the owner; `.env` remains ignored and never entered Git history.
 **Stuck on:** Draft — owner to edit in their own words.
 **Tomorrow:** Start Day 2 with remaining-provider pricing, quality tiers, and a deterministic cost engine.
 
-Drafted by the AI coding agent from git history and session events. Owner to review before submission.
+Drafted by the AI coding agent from git history and session events. Owner to review before submission. Note: commit timestamps on 2026-12-15 span `17:47:10` to `20:19:21` (`2h 32m 11s` elapsed).
 
 ### Assumptions
 
@@ -18,13 +18,13 @@ Drafted by the AI coding agent from git history and session events. Owner to rev
 
 ## Day 2 — 2026-12-16
 
-**Hours worked:** ~1.0 hour active across two commit blocks (`19:10:43–19:59:06` = `48m 23s` and `23:48:17–23:59:36` = `11m 19s`; `4h 48m 53s` = `~4.8 hours` first-to-last elapsed from `c3a4b1a` to `7312484`; owner to confirm)
+**Hours worked:** TODO: owner to fill
 **Shipped today:** Remaining-provider pricing sources and typed data, source verification test, sourced model-tier map and tier test, pure engine implementation and tests, worked support-bot fixture, independent price and engine hand-check evidence, Render static-skeleton configuration, full migration from MongoDB Atlas to Neon Postgres with Drizzle ORM (`reports`, `leads`, `llm_spend`, `rate_limits` schema and initial SQL migration), shared report/lead/health Zod schemas, DB-independent `/api/health`, `/api/health/db`, resilient server startup, and unit tests for the atomic daily spend cap and DB config helper.
 **Learned:** Separating `/api/health` from `/api/health/db` and allowing the server to listen even if Postgres is temporarily unreachable prevents DB outages from failing process health checks; an atomic `INSERT ... ON CONFLICT DO UPDATE ... WHERE` query enforces the $5 daily LLM spend cap without race conditions.
 **Stuck on:** The public Render service cannot be created or secret values entered without account access; unresolved Google/Mistral/DeepSeek/Groq cache and batch fields remained open at end of Day 2.
 **Tomorrow:** Run the Day 1/Day 2 catch-up and fix pass, then move to Day 3 (workload form and results page).
 
-Drafted by the AI coding agent from git history and session events. Owner to review before submission.
+Drafted by the AI coding agent from git history and session events. Owner to review before submission. Note: commit timestamps on 2026-12-16 span `19:10:43` to `23:59:36` (`4h 48m 53s` first-to-last across two commit blocks: `19:10–19:59` and `23:48–23:59`).
 
 ### Assumptions
 
@@ -33,21 +33,20 @@ Drafted by the AI coding agent from git history and session events. Owner to rev
 - Default engine assumptions (80% cache hit rate on repeated prefix, 20% committed-capacity discount applied last, and conservative task-type easy-request shares) are configurable via `EngineConfig`.
 - No workload UI, report/lead HTTP endpoints, or live LLM intake route were started on Day 2.
 
-## Catch-up and fix pass — 2026-12-17 (pre-Day 3)
+## Day 3 — 2026-12-17
 
-**Hours worked:** ~0.3 hours (`01:08:54 - 00:51:22 = 17m 32s` from `1b7529b` through `5a88c46`, plus final docs commit; owner to confirm)
-**Shipped today:** Fixed cost engine bugs (candidate selection after caching+batch, `current-below-requirement` warning instead of upgrading to a pricier model, cache misses paying write rate instead of standard input, batch applied to all batchable input+output tokens with provider stacking rules, routing targeting small-tier models and firing on mid-tier chat, running unrounded cost state, largest-remainder cent rounding at the presentation boundary, long-context pricing + warning, `alreadyEfficient` flag, 1–20 line validation, typed `UnknownModelError`), added 100-trial seeded property tests, expanded `shared/scripts/hand-check.ts` + `npm run hand-check`, completed Groq Llama / Google Gemini 4 / Claude Fable 5.2 / Mistral batch / DeepSeek off-peak pricing and model-doc/Arena-backed tiers, added `scripts/smoke.mjs`, updated CI with `format:check`/`build`/`smoke`, added `docs/deploy-checklist.md`, fixed `drizzle.config.ts` root `.env` loading, fixed client `<header>`/`<footer>` landmarks and contrast, and updated `ARCHITECTURE.md` and `TESTS.md`.
-**Learned:** Running `npm run db:migrate --workspace=server` from this environment confirmed `drizzle.config.ts` loads the root `.env` (`7` vars injected), while outbound TCP to Neon timed out in the sandbox, so live migration must be run from the owner's unrestricted shell; in the engine, independent 2-decimal rounding caused a 1-cent discrepancy until largest-remainder cent allocation was introduced.
+**Hours worked:** TODO: owner to fill
+**Shipped today:** Catch-up and fix passes 1 & 2 (`1b7529b` through `eac78f1` and Day 3 documentation/tier/cleanup commits): fixed cache-miss write replacement, batch calculation including output tokens with provider stacking rules, small-tier routing, post-cache+batch candidate selection, running unrounded cost state, largest-remainder line-to-total cent reconciliation, `optimisationSavings` vs `meterlineSavings` separation for `alreadyEfficient`, `EngineConfig.restrictToProviders`, `large-savings` warning, `ProviderModelMismatchError` + schema refinement, DeepSeek blended peak/off-peak pricing (`peakShare = 35/168`), honest unchanged-recommendation reasons, 200-trial seeded property tests, expanded `hand-check.ts` + `npm run hand-check`, completed Groq Llama / Google Gemini 4 / Claude Fable 5.2 / Mistral batch pricing, strict `getModelTier` lookup, Postgres `Pool` timeouts and idle error listener, Express hardening (`trust proxy`, `express.json`, JSON 400/404/500 handlers, security headers, missing client fallback), `scripts/smoke.mjs`, CI `format:check`/`build`/`smoke`, `docs/deploy-checklist.md`, `drizzle.config.ts` root `.env` loading, client landmarks/contrast, and `ARCHITECTURE.md`/`TESTS.md`/`README.md` updates.
+**Learned:** Running `npm run db:migrate --workspace=server` from this environment confirmed `drizzle.config.ts` loads the root `.env` (`7` vars injected), while outbound TCP to Neon timed out in the sandbox, so live migration must be run from the owner's unrestricted shell; separating `optimisationSavings` from `meterlineSavings` prevented the 20% Meterline discount from masking already-efficient workloads; summing rounded line results in integer cents eliminated 1-cent discrepancies between line rows and totals.
 **Stuck on:** Outbound TCP timeout to Neon from this sandbox, unauthenticated `gh` CLI (cannot query GitHub Actions remotely), and external Render/outreach/human spot-check tasks that belong to the owner.
-**Tomorrow:** Day 3 (workload form, results page, and report/lead flows) after the owner chooses a product name and runs the live Neon migration/Render deploy.
+**Tomorrow:** Build the Day 3 workload form, results page, and report/lead flows once the owner picks a product name and runs the live Neon migration/Render deploy.
 
-Drafted by the AI coding agent from git history and session events. Owner to review before submission.
+Drafted by the AI coding agent from git history and session events. Owner to review before submission. Note: commit timestamps on 2026-12-17 begin at `00:51:22`.
 
-### Catch-up pass corrections
+### Fix-pass corrections
 
-- Replaced double-charged cache misses (`standard + write`) with `write` _instead of_ `standard` input.
-- Removed the erroneous `(1 - repeatedPrefixShare)` batch multiplier on output tokens and added provider-accurate stacking (`stacksBatchWithCaching = true` only for Anthropic).
+- Replaced double-charged cache misses (`standard + write`) with `write` _instead of_ `standard` input, and removed `(1 - repeatedPrefixShare)` batch multiplier on output tokens.
 - Fixed `routing.ts` so `good-enough` lines can route easy requests to `small`-tier models and `code-generation`/`agentic` default to `0` easy share unless configured.
-- Replaced premature `.toFixed(10)` rounding and `current - sum(savings)` final-cost derivation with an unrounded running cost state and boundary largest-remainder cent reconciliation.
-- Replaced stale Gemini 2.5 Pro/Flash entries with Gemini 4 Carbon/Hydrogen, added missing `claude-fable-5-2`, added real Groq Llama pricing, removed `hostedLlamaTodoModels`, and made `getModelTier` throw on missing placements.
-- Fixed `render.yaml` quoting + pinned `NODE_VERSION`, fixed `client/src/App.tsx` landmarks and footer contrast, replaced `client/README.md` Vite boilerplate, fixed `ARCHITECTURE.md` Mermaid labels + Vite vs Next.js rationale, and corrected `BUILD_LOG.md` calculations.
+- Replaced separate line/total rounding and `current - sum(savings)` derivation with unrounded running cost state and line-derived cent totals.
+- Separated `optimisationSavings` from `meterlineSavings`, added `restrictToProviders`, `large-savings` warning, `ProviderModelMismatchError`, and DeepSeek blended `peakShare = 35/168` pricing.
+- Hardened Postgres `Pool` timeouts/error listener, Express JSON/security headers/404/500 handlers, `render.yaml`, CI checks, and client landmarks/contrast.
