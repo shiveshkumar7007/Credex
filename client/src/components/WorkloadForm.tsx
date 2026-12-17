@@ -29,6 +29,7 @@ export interface WorkloadFormSubmitPayload {
 
 interface WorkloadFormProps {
   onCalculate: (payload: WorkloadFormSubmitPayload) => void
+  onReset?: () => void
 }
 
 function getInitialDraftState(): {
@@ -48,7 +49,7 @@ function getInitialDraftState(): {
   }
 }
 
-export default function WorkloadForm({ onCalculate }: WorkloadFormProps) {
+export default function WorkloadForm({ onCalculate, onReset }: WorkloadFormProps) {
   const [initialState] = useState(getInitialDraftState)
   const [drafts, setDrafts] = useState<DraftWorkloadLine[]>(initialState.drafts)
   const [onlyCurrentProvider, setOnlyCurrentProvider] = useState<boolean>(
@@ -144,6 +145,7 @@ export default function WorkloadForm({ onCalculate }: WorkloadFormProps) {
     setOnlyCurrentProvider(false)
     setLineErrors({})
     setFormError(null)
+    onReset?.()
   }
 
   function handleToggleProviderRestriction(checked: boolean): void {

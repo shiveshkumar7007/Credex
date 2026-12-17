@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { DEFAULT_ENGINE_CONFIG, calculateEngine } from '@credex/shared'
 import type { EngineResult, Provider } from '@credex/shared'
+import ResultsView from './components/ResultsView'
 import WorkloadForm, { type WorkloadFormSubmitPayload } from './components/WorkloadForm'
 import { loadPersistedWorkloadState } from './lib/storage'
 
@@ -15,21 +16,32 @@ function computeResultFromPayload(payload: WorkloadFormSubmitPayload): EngineRes
   })
 }
 
-function getInitialResult(): EngineResult | null {
+function getInitialComputation(): {
+  result: EngineResult | null
+  onlyCurrentProvider: boolean
+} {
   const saved = loadPersistedWorkloadState()
-  if (!saved) return null
+  if (!saved) return { result: null, onlyCurrentProvider: false }
   try {
-    return computeResultFromPayload(saved)
+    return {
+      result: computeResultFromPayload(saved),
+      onlyCurrentProvider: saved.onlyCurrentProvider,
+    }
   } catch {
-    return null
+    return { result: null, onlyCurrentProvider: false }
   }
 }
 
 function App() {
-  const [result, setResult] = useState<EngineResult | null>(getInitialResult)
+  const [initial] = useState(getInitialComputation)
+  const [result, setResult] = useState<EngineResult | null>(initial.result)
+  const [onlyCurrentProvider, setOnlyCurrentProvider] = useState<boolean>(
+    initial.onlyCurrentProvider,
+  )
 
   function handleCalculate(payload: WorkloadFormSubmitPayload): void {
     setResult(computeResultFromPayload(payload))
+    setOnlyCurrentProvider(payload.onlyCurrentProvider)
   }
 
   return (
@@ -71,25 +83,17 @@ function App() {
             <h2 id="workload-heading" className="text-xl font-semibold text-slate-100">
               Your workloads
             </h2>
-            <WorkloadForm onCalculate={handleCalculate} />
+            <WorkloadForm
+              onCalculate={handleCalculate}
+              onReset={() => {
+                setResult(null)
+                setOnlyCurrentProvider(false)
+              }}
+            />
           </section>
 
           {result ? (
-            <section
-              aria-live="polite"
-              className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5"
-            >
-              <p className="text-sm text-slate-300">
-                Current monthly spend:{' '}
-                <strong className="text-slate-100">
-                  ${result.totals.currentMonthly.toFixed(2)}
-                </strong>{' '}
-                · Optimised:{' '}
-                <strong className="text-cyan-300">
-                  ${result.totals.optimisedMonthly.toFixed(2)}
-                </strong>
-              </p>
-            </section>
+            <ResultsView result={result} onlyCurrentProvider={onlyCurrentProvider} />
           ) : null}
         </main>
 
