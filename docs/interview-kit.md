@@ -11,9 +11,9 @@ Use this guide for 10–15 minute conversations with people who pay for LLM APIs
 5. Before this conversation, how familiar were you with prompt caching? Do you use it, and what makes it easier or harder?
 6. How familiar are you with batch pricing or asynchronous processing? Which workloads could wait up to 24 hours?
 7. What would you need to see in a cost report before trusting its savings estimate?
-8. Which assumptions or missing details would make you reject a cost report?
+8. Which assumptions or missing details would make you reject a cost report (for example, an assumed 80% cache hit rate or 20% committed-use discount)?
 9. What would make you share a report with a teammate or decision-maker?
-10. Would you talk to a vendor about committed LLM capacity in exchange for a discount? What terms or evidence would you need first?
+10. Would you trust a 20% committed-use discount estimate enough to talk to a vendor about committed LLM capacity? What terms or evidence would you need first?
 
 ## LinkedIn/X DM — editable draft
 
@@ -29,6 +29,17 @@ I’m Shivesh, a B.Tech student at MNNIT Allahabad. I’m researching how teams 
 
 Thanks,
 Shivesh
+
+## Discord or Slack community post — editable draft
+
+Hey everyone — I’m a final-year CS student building an open, deterministic LLM API cost calculator for a take-home engineering project. Looking to chat for 10–15 minutes with anyone paying for OpenAI / Anthropic / Gemini / DeepSeek / Groq APIs in production to sanity-check what actually matters in a cost breakdown (caching assumptions, batch trade-offs, committed spend). Pure research, not selling anything — happy to share the finished tool once live! DM if you have 10 mins this week.
+
+## What to do with the notes
+
+1. During the call, capture raw phrases verbatim in the note-taking template below; ask explicitly before naming the person or quoting them.
+2. Immediately after the call (while memory is fresh), copy the completed note into `CUSTOMER_CONVERSATIONS.md` under `## Conversation N`, recording **one surprising insight** and **what it changed in the product**.
+3. Cross-check whether interviewees challenge any default assumption (for example, 80% cache hit rate, 20% committed discount, or routing shares) and adjust `docs/assumptions.md`, `GTM.md`, or `LANDING_COPY.md` accordingly, referencing the conversation number.
+4. Keep `CUSTOMER_CONVERSATIONS.md` free of invented placeholders or paraphrased memories; mark unverified spend numbers as approximate (`~`).
 
 ## Note-taking template
 
