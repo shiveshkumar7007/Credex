@@ -1,6 +1,6 @@
 # Credex — LLM Cost Optimizer
 
-Credex (working project repo for the Meterline LLM Cost Optimizer take-home) is an early-stage, free LLM cost optimizer for engineering teams that want to understand and compare their model spend. The current build includes a verified 6-provider / 18-model pricing and quality-tier catalog, a deterministic 5-lever cost engine in `/shared`, independent hand-check fixtures, and a hardened Express + Neon Postgres (Drizzle ORM) API/health skeleton ready to serve the React app; the workload form, results UI, and AI intake follow in later milestones.
+Credex (working project repo for the Meterline LLM Cost Optimizer take-home) is an early-stage, free LLM cost optimizer for engineering teams that want to understand and compare their model spend. The current build includes a 6-provider / 21-model pricing and quality-tier catalog (with lifecycle status flags and unverified entries excluded from recommendations), a deterministic 5-lever cost engine in `/shared`, independent hand-check fixtures, and a hardened Express + Neon Postgres (Drizzle ORM) API/health skeleton ready to serve the React app; the workload form, results UI, and AI intake follow next.
 
 See [docs/assumptions.md](./docs/assumptions.md) for all default engine modeling assumptions, and [ARCHITECTURE.md](./ARCHITECTURE.md) for the lever order and system design.
 
