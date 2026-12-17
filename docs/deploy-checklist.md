@@ -4,30 +4,44 @@ Do not store secrets in Git or `render.yaml`. Set secret values in the Render da
 
 ## 1. Neon Postgres setup
 
-1. Create a Neon project and copy its pooled/direct PostgreSQL connection string (`postgresql://...?sslmode=require`).
-2. Add `DATABASE_URL` to your local `.env` (already ignored by `.gitignore`).
+1. Create a Neon project in the Neon Console and copy its pooled/direct PostgreSQL connection string (`postgresql://...?sslmode=require`).
+2. Add `DATABASE_URL=<your-neon-connection-string>` to your local `.env` (already ignored by `.gitignore`; never commit `.env`).
 3. Apply the initial schema migration from the repository root (`server/drizzle.config.ts` loads the root `.env` automatically):
 
    ```powershell
+   npm ci
    npm run db:migrate --workspace=server
    ```
 
-4. Confirm the 4 tables exist in Neon (`leads`, `llm_spend`, `rate_limits`, `reports`) via Neon SQL Editor or `psql`.
+4. Confirm the 4 expected tables (`leads`, `llm_spend`, `rate_limits`, `reports`) exist in Neon via Neon SQL Editor or `psql` with this read-only query:
 
-## 2. Render web service setup
+   ```sql
+   SELECT tablename
+   FROM pg_tables
+   WHERE schemaname = 'public'
+   ORDER BY tablename;
+   ```
 
-1. In Render, create a **New Blueprint** or **New Web Service** connected to this repository (configuration matches [`render.yaml`](../render.yaml)):
-   - **Runtime:** Node (`NODE_VERSION=22.12.0`)
-   - **Build command:** `npm ci && npm run build`
-   - **Start command:** `npm run start --workspace=server`
-   - **Health check path:** `/api/health`
-2. Configure these environment variable **names** in the Render dashboard (never paste values into Git):
-   - `NODE_VERSION` (`22.12.0`)
-   - `NODE_ENV` (`production`)
-   - `DATABASE_URL` (your Neon connection string)
-   - `AI_ENABLED` (`"false"` until the LLM intake feature is enabled)
-   - `OPENAI_API_KEY` (leave unset or empty while `AI_ENABLED="false"`)
-   - `RESEND_API_KEY` (leave unset or empty until email delivery is implemented)
+## 2. Render web service setup (click-by-click)
+
+1. Sign in to Render (`https://dashboard.render.com`) and click **New +** -> **Web Service** (or **Blueprint** to read [`render.yaml`](../render.yaml) directly).
+2. Under **Build and deploy from a Git repository**, select your GitHub repository (`Credex`) and set branch to `main`.
+3. Fill in the service settings:
+   - **Name:** `credex-llm-cost-optimizer` (or your preferred service slug)
+   - **Runtime:** `Node`
+   - **Region:** closest region to your Neon project
+   - **Build Command:** `npm ci && npm run build`
+   - **Start Command:** `npm run start --workspace=server`
+   - **Instance Type:** `Free`
+4. Open **Advanced** -> **Health Check Path** and set it to `/api/health`.
+5. Under **Environment Variables**, add these exact variable **names** (never paste secrets into Git):
+   - `NODE_VERSION` = `22.12.0`
+   - `NODE_ENV` = `production`
+   - `DATABASE_URL` = _(paste your Neon connection string)_
+   - `AI_ENABLED` = `"false"` _(until Day 4 AI intake is enabled)_
+   - `OPENAI_API_KEY` = _(leave unset or empty while `AI_ENABLED="false"`)_
+   - `RESEND_API_KEY` = _(leave unset or empty until email delivery is implemented)_
+6. Click **Create Web Service** and wait for the initial build and `/api/health` check to turn live.
 
 ## 3. Post-deploy smoke verification
 
