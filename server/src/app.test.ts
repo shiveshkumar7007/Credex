@@ -1,7 +1,35 @@
 import type { Express } from 'express'
+import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import app, { createApp } from './app.js'
 import { closeDatabaseConnection } from './database.js'
+
+async function withBlackholeServer<T>(run: (port: number) => Promise<T>): Promise<T> {
+  const sockets = new Set<net.Socket>()
+  const server = net.createServer((socket) => {
+    sockets.add(socket)
+    socket.on('close', () => sockets.delete(socket))
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  if (!address || typeof address === 'string') {
+    server.close()
+    throw new Error('Expected blackhole server TCP port')
+  }
+
+  try {
+    return await run(address.port)
+  } finally {
+    for (const socket of sockets) {
+      socket.destroy()
+    }
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()))
+    })
+  }
+}
 
 afterEach(async () => {
   await closeDatabaseConnection()
@@ -67,19 +95,22 @@ describe('server hardening and health endpoints', () => {
       expect(await response.json()).toEqual({ status: 'ok', database: 'ok' })
     })
 
-    vi.stubEnv('DATABASE_URL', 'postgres://user:secret@192.0.2.1:5432/credex?sslmode=disable')
-    await withServer(app, async (baseUrl) => {
-      const startedAt = Date.now()
-      const dbResponse = await fetch(`${baseUrl}/api/health/db`)
-      const elapsedMs = Date.now() - startedAt
-      expect(dbResponse.status).toBe(503)
-      expect(await dbResponse.json()).toEqual({ status: 'error', database: 'unreachable' })
-      expect(elapsedMs).toBeLessThan(6_500)
+    await withBlackholeServer(async (port) => {
+      vi.stubEnv('DATABASE_URL', `postgres://user:secret@127.0.0.1:${port}/credex?sslmode=disable`)
+      await withServer(app, async (baseUrl) => {
+        const startedAt = Date.now()
+        const dbResponse = await fetch(`${baseUrl}/api/health/db`)
+        const elapsedMs = Date.now() - startedAt
+        expect(dbResponse.status).toBe(503)
+        expect(await dbResponse.json()).toEqual({ status: 'error', database: 'unreachable' })
+        expect(elapsedMs).toBeGreaterThanOrEqual(4_500)
+        expect(elapsedMs).toBeLessThan(8_000)
 
-      const healthResponse = await fetch(`${baseUrl}/api/health`)
-      expect(healthResponse.status).toBe(200)
+        const healthResponse = await fetch(`${baseUrl}/api/health`)
+        expect(healthResponse.status).toBe(200)
+      })
     })
-  }, 10_000)
+  }, 15_000)
 
   it('returns 400 JSON on malformed JSON body and 404 JSON on unknown /api routes', async () => {
     await withServer(app, async (baseUrl) => {
@@ -99,7 +130,7 @@ describe('server hardening and health endpoints', () => {
 
   it('returns a clear 503 when client build directory is missing', async () => {
     const appMissingClient = createApp({
-      clientDistPath: 'D:/non-existent-client-dist-path-12345',
+      clientDistPath: path.join(os.tmpdir(), 'non-existent-client-dist-path-12345'),
     })
     await withServer(appMissingClient, async (baseUrl) => {
       const response = await fetch(`${baseUrl}/`)

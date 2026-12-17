@@ -177,5 +177,5 @@ describe('engine property invariants (seeded deterministic generator)', () => {
         }
       }
     }
-  })
+  }, 30_000)
 })

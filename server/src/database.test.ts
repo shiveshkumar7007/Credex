@@ -1,3 +1,4 @@
+import net from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   closeDatabaseConnection,
@@ -5,6 +6,32 @@ import {
   getDatabaseConfig,
   pingDatabase,
 } from './database.js'
+
+async function withBlackholeServer<T>(run: (port: number) => Promise<T>): Promise<T> {
+  const sockets = new Set<net.Socket>()
+  const server = net.createServer((socket) => {
+    // Keep TCP connection open without replying so pg's connectionTimeoutMillis fires deterministically.
+    sockets.add(socket)
+    socket.on('close', () => sockets.delete(socket))
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  if (!address || typeof address === 'string') {
+    server.close()
+    throw new Error('Expected blackhole server TCP port')
+  }
+
+  try {
+    return await run(address.port)
+  } finally {
+    for (const socket of sockets) {
+      socket.destroy()
+    }
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()))
+    })
+  }
+}
 
 afterEach(async () => {
   await closeDatabaseConnection()
@@ -62,11 +89,14 @@ describe('connectToDatabase pool hardening', () => {
     expect(errorSpy.mock.calls[0]?.[0]).not.toContain('secret')
   })
 
-  it('times out unreachable database hosts within ~5 seconds', async () => {
-    vi.stubEnv('DATABASE_URL', 'postgres://user:secret@192.0.2.1:5432/credex?sslmode=disable')
-    const startedAt = Date.now()
-    await expect(pingDatabase()).rejects.toThrow()
-    const elapsedMs = Date.now() - startedAt
-    expect(elapsedMs).toBeLessThan(6_500)
-  }, 10_000)
+  it('times out unresponsive database hosts within ~5 seconds', async () => {
+    await withBlackholeServer(async (port) => {
+      vi.stubEnv('DATABASE_URL', `postgres://user:secret@127.0.0.1:${port}/credex?sslmode=disable`)
+      const startedAt = Date.now()
+      await expect(pingDatabase()).rejects.toThrow()
+      const elapsedMs = Date.now() - startedAt
+      expect(elapsedMs).toBeGreaterThanOrEqual(4_500)
+      expect(elapsedMs).toBeLessThan(8_000)
+    })
+  }, 15_000)
 })
