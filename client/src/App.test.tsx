@@ -1,8 +1,12 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
 
-describe('App shell landmarks', () => {
+describe('App shell, end-to-end calculation, and provider restriction flow', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
   it('renders the workload form inside main with header and footer outside main', () => {
     const { container } = render(<App />)
 
@@ -21,5 +25,22 @@ describe('App shell landmarks', () => {
     expect(mainStart).toBeGreaterThan(headerEnd)
     expect(mainEnd).toBeGreaterThan(mainStart)
     expect(footerStart).toBeGreaterThan(mainEnd)
+  })
+
+  it('runs calculation on Load example and respects Only consider my current provider toggle', async () => {
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Load example/i }))
+    expect(
+      await screen.findByRole('heading', { name: /Estimated savings report/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('$14.40')).toBeInTheDocument()
+
+    // Restricting to current OpenAI provider prevents recommending Mistral models
+    fireEvent.click(screen.getByLabelText(/Only consider my current provider/i))
+    fireEvent.click(screen.getByRole('button', { name: /Calculate savings/i }))
+
+    expect(screen.getByText(/Restricted to current provider/i)).toBeInTheDocument()
+    expect(screen.queryByText('$14.40')).not.toBeInTheDocument()
   })
 })

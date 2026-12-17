@@ -31,7 +31,7 @@ function makeLine(overrides: Partial<WorkloadLine> = {}): WorkloadLine {
 }
 
 describe('ResultsView', () => {
-  it('renders headline cards, line breakdown, top 3 options, assumptions, large-savings warning, and lazy lever chart with text alternative', async () => {
+  it('renders headline cards, line breakdown, top 3 options, assumptions, and large-savings warning', () => {
     const result = calculateEngine([makeLine()], DEFAULT_ENGINE_CONFIG)
     render(<ResultsView result={result} />)
 
@@ -39,37 +39,33 @@ describe('ResultsView', () => {
     expect(screen.getAllByText('$9.60').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('$2,716.80')).toBeInTheDocument()
 
-    // Large savings warning (>90%) & reason sentence
     expect(screen.getByText(/exceed 90% of current spend/i)).toBeInTheDocument()
     expect(screen.getByText(/Switching from GPT-6\.2 Sol/i)).toBeInTheDocument()
-
-    // Top 3 options with price, tier, and trade-off
     expect(screen.getByRole('heading', { name: /Top 3 options/i })).toBeInTheDocument()
     expect(
       screen.getAllByText(/Balanced quality and cost|Lowest cost|Highest quality margin/i).length,
     ).toBeGreaterThanOrEqual(2)
 
-    // Assumptions card details
     expect(screen.getByText(/80% cache hit rate/i)).toBeInTheDocument()
     expect(screen.getByText(/20% Meterline committed discount/i)).toBeInTheDocument()
     expect(screen.getByText(/35\/168/i)).toBeInTheDocument()
     expect(screen.getByText(/2026-12-17/i)).toBeInTheDocument()
+  })
 
-    // Lazy-loaded SVG lever chart + text alternative showing Meterline discount as its own bar
-    const chartHeading = await screen.findByRole('heading', { name: /Savings by lever/i })
-    expect(chartHeading).toBeInTheDocument()
+  it('renders the lazy-loaded lever chart and its accessible text table with Meterline bar', async () => {
+    const result = calculateEngine([makeLine()], DEFAULT_ENGINE_CONFIG)
+    render(<ResultsView result={result} />)
+
+    expect(await screen.findByRole('heading', { name: /Savings by lever/i })).toBeInTheDocument()
     expect(
       await screen.findByRole('img', { name: /Savings breakdown bar chart/i }),
     ).toBeInTheDocument()
-    expect(
-      await screen.findByRole('table', { name: /Savings by lever text breakdown/i }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getAllByText(/Meterline committed capacity \(20%\)/i).length,
-    ).toBeGreaterThanOrEqual(1)
+    const table = await screen.findByRole('table', { name: /Savings by lever text breakdown/i })
+    expect(table).toBeInTheDocument()
+    expect(table.textContent).toMatch(/Meterline committed capacity \(20%\)/i)
   })
 
-  it('renders prominent Meterline booking block for highSavings (> $1,000/month)', async () => {
+  it('renders prominent Meterline booking block for highSavings (> $1,000/month)', () => {
     const highResult = calculateEngine(
       [makeLine({ requestsPerMonth: 500_000 })],
       DEFAULT_ENGINE_CONFIG,
@@ -83,10 +79,11 @@ describe('ResultsView', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Book a capacity review call/i })).toHaveAttribute(
       'href',
+      '#book-capacity-review',
     )
   })
 
-  it('renders honest lowSavings state with UI-only price-drop signup form', async () => {
+  it('renders honest lowSavings state with UI-only price-drop email preview', () => {
     const lowResult = calculateEngine(
       [
         makeLine({
@@ -103,12 +100,10 @@ describe('ResultsView', () => {
       DEFAULT_ENGINE_CONFIG,
     )
     expect(lowResult.lowSavings).toBe(true)
-    expect(lowResult.alreadyEfficient).toBe(true)
 
     render(<ResultsView result={lowResult} />)
 
     expect(screen.getByText(/Savings under \$50\/month/i)).toBeInTheDocument()
-    expect(screen.getByText(/Your model stack is already efficient/i)).toBeInTheDocument()
 
     const emailInput = screen.getByLabelText(/Tell me when prices drop for my stack/i)
     fireEvent.change(emailInput, { target: { value: 'eng@example.com' } })
@@ -117,17 +112,48 @@ describe('ResultsView', () => {
     expect(screen.getByText(/UI preview only/i)).toBeInTheDocument()
   })
 
-  it('shows provider-restricted results honestly with smaller or equal savings when restrictToProviders is active', async () => {
-    const restricted = calculateEngine([makeLine()], {
-      ...DEFAULT_ENGINE_CONFIG,
-      restrictToProviders: ['openai'],
-    })
-    render(<ResultsView result={restricted} />)
+  it('renders honest alreadyEfficient state without invented optimisation savings', () => {
+    const efficientResult = calculateEngine(
+      [
+        makeLine({
+          provider: 'mistral',
+          modelId: 'ministral-3b-2512',
+          requestsPerMonth: 50_000,
+          averageInputTokens: 500,
+          averageOutputTokens: 100,
+          qualityRequirement: 'cheapest-that-works',
+          repeatedPrefixShare: 0,
+          batchableShare: 0,
+        }),
+      ],
+      DEFAULT_ENGINE_CONFIG,
+    )
+    expect(efficientResult.alreadyEfficient).toBe(true)
+    expect(efficientResult.totals.optimisationSavings).toBe(0)
 
-    expect(
-      screen.getByText(
-        /Switching from GPT-6\.2 Sol to GPT-6\.2 Sol|already the cheapest acceptable option/i,
-      ),
-    ).toBeInTheDocument()
+    render(<ResultsView result={efficientResult} />)
+
+    expect(screen.getByText(/Your model stack is already efficient/i)).toBeInTheDocument()
+    expect(screen.getByText(/Optimisation levers save less than 5%/i)).toBeInTheDocument()
+  })
+
+  it('surfaces current-model-deprecated warning when workload runs a deprecated model', () => {
+    const deprecatedResult = calculateEngine(
+      [
+        makeLine({
+          provider: 'groq',
+          modelId: 'llama-3.1-8b-instant',
+          qualityRequirement: 'cheapest-that-works',
+          repeatedPrefixShare: 0,
+          batchableShare: 0,
+        }),
+      ],
+      DEFAULT_ENGINE_CONFIG,
+    )
+
+    render(<ResultsView result={deprecatedResult} />)
+
+    expect(screen.getByText(/current-model-deprecated/i)).toBeInTheDocument()
+    expect(screen.getByText(/gpt-oss-20b/i)).toBeInTheDocument()
   })
 })
