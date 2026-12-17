@@ -339,6 +339,26 @@ describe('cost engine exact behavior and invariants', () => {
       ),
     )
     expect(optedInFrontierCode.recommendedModelId).toBe('deepseek-v4-pro')
+
+    // Unverified open-weight entries (pricingVerified: false / TODO: verify) stay out of recommendations.
+    const unverifiedExcluded = firstLine(
+      calculateEngine(
+        [
+          makeLine({
+            provider: 'openai',
+            modelId: 'gpt-6.2-sol',
+            taskType: 'chat',
+            qualityRequirement: 'good-enough',
+          }),
+        ],
+        {
+          ...DEFAULT_ENGINE_CONFIG,
+          restrictToProviders: ['groq'],
+        },
+      ),
+    )
+    expect(unverifiedExcluded.recommendedModelId).toBe('gpt-6.2-sol')
+    expect(unverifiedExcluded.savings.downgrade).toBe(0)
   })
 
   it('rejects invalid input, excessive line counts, and unknown models', () => {

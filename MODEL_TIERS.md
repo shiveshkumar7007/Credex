@@ -1,6 +1,6 @@
 # Model quality tiers
 
-**Status:** All 18 priced models across OpenAI, Anthropic, Google, Mistral, DeepSeek, and Groq (hosted Llama) have source-backed tier placements checked on 2026-12-17. Placement is a conservative baseline, not a guarantee of workload accuracy.
+**Status:** All 21 priced models across OpenAI, Anthropic, Google, Mistral, DeepSeek, and Groq (hosted open-weight) have source-backed tier placements checked on 2026-12-17. Placement is a conservative baseline, not a guarantee of workload accuracy.
 
 Every placement cites the exact model-specific documentation page or lifecycle/release-notes page opened by the AI agent (never bare domain roots, `/models` index pages, or `/pricing` pages). Indirect placements carry explicit judgment notes.
 
@@ -44,6 +44,9 @@ For `code-generation` and `agentic` work, `isTierAcceptable` requires at least `
 | Llama 3.3 70B Versatile (`llama-3.3-70b-versatile`)                 | mid      | mid                         | mid           | mid             | mid      | mid      | https://console.groq.com/docs/model/llama-3.3-70b-versatile    | 70B Llama 3.3 model (retired on Groq self-serve); judgment: mid.                         |
 | Llama 4 Scout 17B 16E (`meta-llama/llama-4-scout-17b-16e-instruct`) | mid      | mid                         | mid           | mid             | mid      | mid      | https://console.groq.com/docs/deprecations                     | Multimodal MoE Llama 4 Scout (deprecated on Groq); judgment: mid.                        |
 | Llama 3.1 8B Instant (`llama-3.1-8b-instant`)                       | small    | small                       | small         | small           | small    | small    | https://console.groq.com/docs/model/llama-3.1-8b-instant       | Compact 8B Llama 3.1 model (retired on Groq self-serve); small.                          |
+| Qwen 3.8 27B (`qwen/qwen3.8-27b`)                                   | frontier | frontier                    | frontier      | frontier        | frontier | frontier | https://console.groq.com/docs/model/qwen-qwen3.8-27b           | Active Groq open-weight preview model; judgment: flagship open-weight on Groq.           |
+| OpenAI GPT-OSS 120B (`openai/gpt-oss-120b`)                         | mid      | mid                         | mid           | mid             | mid      | mid      | https://console.groq.com/docs/model/openai-gpt-oss-120b        | Active 120B production MoE replacement for Llama 3.3 70B on Groq; judgment: mid.         |
+| OpenAI GPT-OSS 20B (`openai/gpt-oss-20b`)                           | small    | small                       | small         | small           | small    | small    | https://console.groq.com/docs/model/openai-gpt-oss-20b         | Active 20B production MoE replacement for Llama 3.1 8B on Groq; small.                   |
 
 ## Judgment notes
 

@@ -127,6 +127,21 @@ export const modelTierPlacements: Readonly<Record<ModelId, TaskTierMap>> = {
     'https://console.groq.com/docs/model/llama-3.1-8b-instant',
     'Compact 8B Llama 3.1 low-latency model (retired on Groq self-serve Aug 2026); small tier.',
   ),
+  'qwen/qwen3.8-27b': createPlacement(
+    'frontier',
+    'https://console.groq.com/docs/model/qwen-qwen3.8-27b',
+    'Active Groq open-weight preview model with reasoning/thinking effort modes; judgment: top Groq open-weight tier pending direct benchmark check.',
+  ),
+  'openai/gpt-oss-120b': createPlacement(
+    'mid',
+    'https://console.groq.com/docs/model/openai-gpt-oss-120b',
+    'Active 120B production open-weight MoE replacement for Llama 3.3 70B on Groq; judgment: mid relative to proprietary frontier.',
+  ),
+  'openai/gpt-oss-20b': createPlacement(
+    'small',
+    'https://console.groq.com/docs/model/openai-gpt-oss-20b',
+    'Active 20B production open-weight MoE replacement for Llama 3.1 8B on Groq; small tier.',
+  ),
 }
 
 export function getModelTier(modelId: ModelId, taskType: TaskType): ModelTierPlacement {

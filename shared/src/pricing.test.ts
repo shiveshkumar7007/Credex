@@ -167,5 +167,11 @@ describe('pricing catalog', () => {
       'deprecated',
     )
     expect(byId.get('llama-3.1-8b-instant')?.lifecycleStatus).toBe('deprecated')
+    expect(byId.get('qwen/qwen3.8-27b')?.lifecycleStatus).toBe('active')
+    expect(byId.get('qwen/qwen3.8-27b')?.pricingVerified).toBe(false)
+    expect(byId.get('openai/gpt-oss-120b')?.lifecycleStatus).toBe('active')
+    expect(byId.get('openai/gpt-oss-120b')?.pricingVerified).toBe(false)
+    expect(byId.get('openai/gpt-oss-20b')?.lifecycleStatus).toBe('active')
+    expect(byId.get('openai/gpt-oss-20b')?.pricingVerified).toBe(false)
   })
 })

@@ -653,4 +653,79 @@ export const modelPricing = [
       source: { sourceUrls: [groqBatchUrl, groqPricingUrl], checkedOn },
     },
   },
+  {
+    provider: 'groq',
+    modelId: 'qwen/qwen3.8-27b',
+    displayName: 'Qwen 3.8 27B (Groq)',
+    stacksBatchWithCaching: false,
+    lifecycleStatus: 'active',
+    pricingVerified: false,
+    pricingNote:
+      'Active preview open-weight model on Groq; provisional $0.80/$4.00 rates from search summary — raw page fetch blocked (407), TODO: verify before enabling for recommendations.',
+    standard: {
+      inputPerMillion: 0.8,
+      outputPerMillion: 4,
+      source: { sourceUrls: [groqPricingUrl, groqModelsUrl], checkedOn },
+    },
+    batch: {
+      inputPerMillion: 0.4,
+      outputPerMillion: 2,
+      discountFraction: 0.5,
+      source: { sourceUrls: [groqBatchUrl, groqPricingUrl], checkedOn },
+    },
+  },
+  {
+    provider: 'groq',
+    modelId: 'openai/gpt-oss-120b',
+    displayName: 'OpenAI GPT-OSS 120B (Groq)',
+    stacksBatchWithCaching: false,
+    lifecycleStatus: 'active',
+    pricingVerified: false,
+    pricingNote:
+      'Active production Groq replacement for Llama 3.3 70B; search showed conflicting ranges ($0.15-$0.33 / $0.60-$0.71 vs $0.33/$0.71, cached $0.17, 50% batch) — raw page fetch blocked (407), TODO: verify before enabling for recommendations.',
+    standard: {
+      inputPerMillion: 0.33,
+      outputPerMillion: 0.71,
+      source: { sourceUrls: [groqPricingUrl, groqModelsUrl], checkedOn },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.17,
+      writeTtlMinutes: null,
+      source: { sourceUrls: [groqPricingUrl, groqModelsUrl], checkedOn },
+    },
+    batch: {
+      inputPerMillion: 0.165,
+      outputPerMillion: 0.355,
+      discountFraction: 0.5,
+      source: { sourceUrls: [groqBatchUrl, groqPricingUrl], checkedOn },
+    },
+  },
+  {
+    provider: 'groq',
+    modelId: 'openai/gpt-oss-20b',
+    displayName: 'OpenAI GPT-OSS 20B (Groq)',
+    stacksBatchWithCaching: false,
+    lifecycleStatus: 'active',
+    pricingVerified: false,
+    pricingNote:
+      'Active production Groq replacement for Llama 3.1 8B; search showed conflicting ranges ($0.075-$0.17 / $0.30-$0.36 vs $0.17/$0.36, cached $0.09, 50% batch) — raw page fetch blocked (407), TODO: verify before enabling for recommendations.',
+    standard: {
+      inputPerMillion: 0.17,
+      outputPerMillion: 0.36,
+      source: { sourceUrls: [groqPricingUrl, groqModelsUrl], checkedOn },
+    },
+    promptCache: {
+      writePerMillion: null,
+      readPerMillion: 0.09,
+      writeTtlMinutes: null,
+      source: { sourceUrls: [groqPricingUrl, groqModelsUrl], checkedOn },
+    },
+    batch: {
+      inputPerMillion: 0.085,
+      outputPerMillion: 0.18,
+      discountFraction: 0.5,
+      source: { sourceUrls: [groqBatchUrl, groqPricingUrl], checkedOn },
+    },
+  },
 ] satisfies readonly ModelPricing[]
