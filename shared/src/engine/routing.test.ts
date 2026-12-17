@@ -32,8 +32,8 @@ function makeLine(overrides: Partial<WorkloadLine> = {}): WorkloadLine {
 describe('calculateRoutingLever', () => {
   it('routes the configured easy share of a mid-tier good-enough chat line to the cheapest small model', () => {
     // Chosen model: llama-4-scout ($10.04 at 40k * 1200 in / 350 out).
-    // Cheapest small model for chat: llama-3.1-8b-instant ($0.05/M in, $0.08/M out = $2.40 + $1.12 = $3.52).
-    // Default easyShare for chat = 0.2 -> saves 0.2 * ($10.04 - $3.52) = $1.304; new cost = $8.736.
+    // Cheapest active small model for chat: ministral-3b-2512 ($0.10/M in, $0.10/M out = $4.80 + $1.40 = $6.20).
+    // Default easyShare for chat = 0.2 -> saves 0.2 * ($10.04 - $6.20) = $0.768; new cost = $9.272.
     const result = calculateRoutingLever(
       makeLine(),
       'meta-llama/llama-4-scout-17b-16e-instruct',
@@ -41,8 +41,8 @@ describe('calculateRoutingLever', () => {
       DEFAULT_ENGINE_CONFIG,
     )
 
-    expect(result.savings).toBeCloseTo(1.304, 10)
-    expect(result.costAfterRouting).toBeCloseTo(8.736, 10)
+    expect(result.savings).toBeCloseTo(0.768, 10)
+    expect(result.costAfterRouting).toBeCloseTo(9.272, 10)
   })
 
   it('skips routing for must-stay-frontier lines', () => {
@@ -91,21 +91,22 @@ describe('calculateRoutingLever', () => {
       },
     )
 
-    expect(configuredCodeResult.savings).toBeCloseTo(0.652, 10)
+    expect(configuredCodeResult.savings).toBeCloseTo(0.384, 10)
   })
 
   it('skips routing when the chosen model is already as cheap as the small target', () => {
     const result = calculateRoutingLever(
       makeLine({
-        modelId: 'llama-3.1-8b-instant',
+        provider: 'mistral',
+        modelId: 'ministral-3b-2512',
         qualityRequirement: 'cheapest-that-works',
       }),
-      'llama-3.1-8b-instant',
-      3.52,
+      'ministral-3b-2512',
+      6.2,
       DEFAULT_ENGINE_CONFIG,
     )
 
     expect(result.savings).toBe(0)
-    expect(result.costAfterRouting).toBe(3.52)
+    expect(result.costAfterRouting).toBe(6.2)
   })
 })

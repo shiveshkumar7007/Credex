@@ -53,6 +53,7 @@ export interface ModelPricing {
   stacksBatchWithCaching: boolean
   hasPeakOffPeak?: boolean
   lifecycleStatus: ModelLifecycleStatus
+  pricingVerified?: boolean
   deprecationNote?: string
   deprecationSource?: PriceSource
   pricingNote?: string

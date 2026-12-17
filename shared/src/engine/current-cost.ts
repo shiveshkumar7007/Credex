@@ -60,6 +60,29 @@ export function getModelPricing(modelId: string): ModelPricing {
   return pricing
 }
 
+/**
+ * Returns true when a model is verified and eligible to be recommended or targeted
+ * by routing under the active lifecycle policy.
+ */
+export function isModelEligibleForRecommendation(
+  model: ModelPricing,
+  config: EngineConfig = DEFAULT_ENGINE_CONFIG,
+): boolean {
+  if (model.pricingVerified === false) {
+    return false
+  }
+  if (model.lifecycleStatus === 'deprecated') {
+    return false
+  }
+  if (
+    model.lifecycleStatus === 'phasing-out' ||
+    model.lifecycleStatus === 'transition-recommended'
+  ) {
+    return Boolean(config.includePhasingOut)
+  }
+  return true
+}
+
 function applyPeakBlend(
   rates: ActiveModelRates,
   pricing: ModelPricing,

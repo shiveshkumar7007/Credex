@@ -7,7 +7,10 @@ export interface LeverSavings {
 }
 
 export type EngineWarningCode =
-  'current-below-requirement' | 'long-context-applied' | 'large-savings'
+  | 'current-below-requirement'
+  | 'current-model-deprecated'
+  | 'long-context-applied'
+  | 'large-savings'
 
 export interface EngineWarning {
   code: EngineWarningCode

@@ -4,6 +4,7 @@ import { DEFAULT_ENGINE_CONFIG, type EngineConfig } from './config.js'
 import {
   assertProviderMatchesModel,
   getModelPricing,
+  isModelEligibleForRecommendation,
   resolveActiveModelRates,
 } from './current-cost.js'
 import { costForModel, downgradeLine } from './downgrade.js'
@@ -285,6 +286,9 @@ function getTopOptionsUnrounded(line: WorkloadLine, config: EngineConfig) {
     if (!providerAllowed) {
       return false
     }
+    if (!isModelEligibleForRecommendation(model, config) && model.modelId !== line.modelId) {
+      return false
+    }
     const tier = getModelTier(model.modelId, line.taskType).tier
     return isTierAcceptable(tier, line.qualityRequirement, line.taskType)
   })
@@ -303,6 +307,7 @@ function getTopOptionsUnrounded(line: WorkloadLine, config: EngineConfig) {
 
       return {
         modelId: model.modelId,
+        lifecycleStatus: model.lifecycleStatus,
         displayName: model.displayName,
         unroundedFinalCost: finalCost,
         tier,
@@ -318,6 +323,12 @@ function getTopOptionsUnrounded(line: WorkloadLine, config: EngineConfig) {
       const diff = left.unroundedFinalCost - right.unroundedFinalCost
       if (Math.abs(diff) > 1e-12) {
         return diff
+      }
+      if (left.lifecycleStatus !== 'deprecated' && right.lifecycleStatus === 'deprecated') {
+        return -1
+      }
+      if (right.lifecycleStatus !== 'deprecated' && left.lifecycleStatus === 'deprecated') {
+        return 1
       }
       if (left.modelId === line.modelId && right.modelId !== line.modelId) {
         return -1

@@ -27,6 +27,7 @@ export const modelOptionSchema = z
 
 export const engineWarningCodeSchema = z.enum([
   'current-below-requirement',
+  'current-model-deprecated',
   'long-context-applied',
   'large-savings',
 ])

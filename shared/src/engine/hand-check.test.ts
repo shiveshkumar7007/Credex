@@ -71,7 +71,7 @@ describe('independent plain-arithmetic hand-check script vs engine', () => {
     if (!botLine || !jobLine) throw new Error('Expected two lines')
 
     expect(botLine.currentCost).toBe(236)
-    expect(botLine.finalCost).toBe(6.12)
+    expect(botLine.finalCost).toBe(9.6)
     expect(
       Number(
         (
@@ -82,14 +82,14 @@ describe('independent plain-arithmetic hand-check script vs engine', () => {
           botLine.savings.committedCapacity
         ).toFixed(2),
       ),
-    ).toBe(229.88)
+    ).toBe(226.4)
 
     expect(jobLine.currentCost).toBe(400)
-    expect(jobLine.finalCost).toBe(2.64)
-    expect(jobLine.savings.batch).toBe(3.3)
+    expect(jobLine.finalCost).toBe(4.8)
+    expect(jobLine.savings.batch).toBe(6)
   })
 
-  it('matches the must-stay-frontier caching hand-check (DeepSeek V4 Pro blended for code-generation)', () => {
+  it('matches the must-stay-frontier caching hand-check (Gemini 4 Carbon active for code-generation)', () => {
     const frontierInput = makeLine({
       modelId: 'gpt-6.3-astra',
       taskType: 'code-generation',
@@ -99,7 +99,7 @@ describe('independent plain-arithmetic hand-check script vs engine', () => {
     })
 
     const unrounded = calculateEngineLineUnrounded(frontierInput, DEFAULT_ENGINE_CONFIG)
-    expect(unrounded.recommendedModelId).toBe('deepseek-v4-pro')
+    expect(unrounded.recommendedModelId).toBe('gemini-4-carbon')
     expect(unrounded.currentCost).toBeCloseTo(hand.frontierCaching.current, 10)
     expect(unrounded.savings.downgrade).toBeCloseTo(hand.frontierCaching.downgrade, 10)
     expect(unrounded.savings.caching).toBeCloseTo(hand.frontierCaching.caching, 10)
@@ -110,7 +110,7 @@ describe('independent plain-arithmetic hand-check script vs engine', () => {
     const line = result.lines[0]
     if (!line) throw new Error('Expected one line')
     expect(line.currentCost).toBe(944)
-    expect(line.finalCost).toBe(43.21)
+    expect(line.finalCost).toBe(307.56)
   })
 
   it('matches the write-instead-of-input caching and non-stacking batch hand-check on gpt-6.2-sol', () => {

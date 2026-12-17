@@ -35,6 +35,11 @@ export interface EngineConfig {
    * to 720 (30 days * 24 hours) for one continuously stored repeated prefix.
    */
   cacheStorageHoursPerMonth: number
+  /**
+   * Whether models marked `phasing-out` or `transition-recommended` may be
+   * recommended or targeted by routing (default false).
+   */
+  includePhasingOut: boolean
 }
 
 export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
@@ -51,4 +56,5 @@ export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
   restrictToProviders: [],
   peakShare: 35 / 168,
   cacheStorageHoursPerMonth: 720,
+  includePhasingOut: false,
 }

@@ -52,16 +52,12 @@ describe('candidate selection, long-context, warnings, and presentation rounding
   })
 
   it('selects the candidate with the lowest cost AFTER caching and batch rather than standard list price', () => {
-    // Compare two frontier models for must-stay-frontier with 90% repeated prefix and 0% batch:
-    // - gemini-4-carbon: list $4/$20, cache read $0.20 (no write surcharge).
-    // - claude-opus-5-5: list $4/$20, 5m write $5, cache read $0.20.
-    // - deepseek-v4-pro: list $0.66/$1.98, cache read $0.022 -> still lowest ($0.022 read vs $0.20).
-    // What about 100% batchable + 0% caching on a workload where list-equal models diverge?
-    // Compare two small models for cheapest-that-works with 100% repeatedPrefixShare, 80% hit rate, 0 output:
-    // - llama-3.1-8b-instant: list $0.05 in (no caching!) -> post-cache = $0.05/M
-    // - gemini-2.5-flash-lite: list $0.10 in, cache read $0.01 (no write surcharge, 80% hit -> 0.8*0.01 + 0.2*0.10 = $0.028/M!)
-    // On list price alone, llama-3.1-8b-instant ($0.05/M) beats gemini-2.5-flash-lite ($0.10/M).
-    // After caching, gemini-2.5-flash-lite ($0.028/M) beats llama-3.1-8b-instant ($0.05/M)!
+    // Compare small/cheapest-that-works models with 100% repeatedPrefixShare, 80% hit rate, 0 output:
+    // - llama-3.1-8b-instant (deprecated): kept as fallback at $0.05 in (no caching!) -> $50.00/1M
+    // - ministral-3b-2512 (active): list $0.10 in (no caching) -> $100.00
+    // - claude-haiku-5-5 (active): list $0.10 in ($100.00), 80% read $0.01 + 20% write $0.125 = $33.00 post-cache!
+    // On list price alone, llama-3.1-8b-instant ($50.00) beats claude-haiku-5-5 ($100.00).
+    // After caching, active claude-haiku-5-5 ($33.00) beats llama-3.1-8b-instant ($50.00) and avoids deprecated models!
     const result = calculateEngine([
       makeLine({
         provider: 'groq',
@@ -78,8 +74,8 @@ describe('candidate selection, long-context, warnings, and presentation rounding
     const line = result.lines[0]
     if (!line) throw new Error('Expected line result')
 
-    expect(line.recommendedModelId).toBe('gemini-2.5-flash-lite')
-    expect(line.topOptions[0]?.modelId).toBe('gemini-2.5-flash-lite')
+    expect(line.recommendedModelId).toBe('claude-haiku-5-5')
+    expect(line.topOptions[0]?.modelId).toBe('claude-haiku-5-5')
     expect(line.finalCost).toBeLessThan(line.currentCost)
   })
 

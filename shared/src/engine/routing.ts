@@ -1,7 +1,11 @@
 import { calculateBatchLever } from './batch.js'
 import { calculateCachingLever } from './caching.js'
 import type { EngineConfig } from './config.js'
-import { getModelPricing, resolveActiveModelRates } from './current-cost.js'
+import {
+  getModelPricing,
+  isModelEligibleForRecommendation,
+  resolveActiveModelRates,
+} from './current-cost.js'
 import { modelPricing } from '../pricing.js'
 import { getModelTier } from '../tiers.js'
 import { workloadLineSchema, type WorkloadLine } from '../workload.js'
@@ -51,6 +55,9 @@ export function calculateRoutingLever(
         config.restrictToProviders.length > 0 &&
         !config.restrictToProviders.includes(model.provider)
       ) {
+        return false
+      }
+      if (!isModelEligibleForRecommendation(model, config)) {
         return false
       }
       return getModelTier(model.modelId, parsed.taskType).tier === 'small'

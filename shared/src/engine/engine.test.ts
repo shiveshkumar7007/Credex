@@ -105,9 +105,9 @@ describe('cost engine exact behavior and invariants', () => {
         }),
       ]),
     )
-    // Chooses llama-4-scout ($10.04) and routes 20% to llama-3.1-8b-instant ($3.52) -> saves $1.304 (~$1.30).
-    expect(midChat.recommendedModelId).toBe('meta-llama/llama-4-scout-17b-16e-instruct')
-    expect(midChat.savings.routing).toBe(1.3)
+    // Chooses active mid model mistral-small-4-0-26-03 ($15.60) and routes 20% to ministral-3b-2512 ($6.20) -> saves $1.88.
+    expect(midChat.recommendedModelId).toBe('mistral-small-4-0-26-03')
+    expect(midChat.savings.routing).toBe(1.88)
 
     const frontier = firstLine(
       calculateEngine([
@@ -285,6 +285,60 @@ describe('cost engine exact behavior and invariants', () => {
         }),
       ]),
     ).toThrow(ProviderModelMismatchError)
+  })
+
+  it('excludes deprecated and phasing-out models by default, warns when current is deprecated, and honors includePhasingOut', () => {
+    const deprecatedCurrent = firstLine(
+      calculateEngine([
+        makeLine({
+          provider: 'groq',
+          modelId: 'llama-3.1-8b-instant',
+          qualityRequirement: 'cheapest-that-works',
+          taskType: 'chat',
+        }),
+      ]),
+    )
+    expect(deprecatedCurrent.recommendedModelId).toBe('llama-3.1-8b-instant')
+    expect(deprecatedCurrent.savings.downgrade).toBe(0)
+    const deprecatedWarning = deprecatedCurrent.warnings.find(
+      (w) => w.code === 'current-model-deprecated',
+    )
+    expect(deprecatedWarning).toBeDefined()
+    expect(deprecatedWarning?.message).toMatch(/gpt-oss-20b/i)
+
+    // With includePhasingOut: false (default), code-generation must-stay-frontier avoids deepseek-v4-pro (phasing-out)
+    const activeFrontierCode = firstLine(
+      calculateEngine([
+        makeLine({
+          provider: 'openai',
+          modelId: 'gpt-6.3-astra',
+          taskType: 'code-generation',
+          qualityRequirement: 'must-stay-frontier',
+          repeatedPrefixShare: 0.6,
+        }),
+      ]),
+    )
+    expect(activeFrontierCode.recommendedModelId).toBe('gemini-4-carbon')
+
+    // Opting into phasing-out models restores deepseek-v4-pro for code-generation.
+    const optedInFrontierCode = firstLine(
+      calculateEngine(
+        [
+          makeLine({
+            provider: 'openai',
+            modelId: 'gpt-6.3-astra',
+            taskType: 'code-generation',
+            qualityRequirement: 'must-stay-frontier',
+            repeatedPrefixShare: 0.6,
+          }),
+        ],
+        {
+          ...DEFAULT_ENGINE_CONFIG,
+          includePhasingOut: true,
+        },
+      ),
+    )
+    expect(optedInFrontierCode.recommendedModelId).toBe('deepseek-v4-pro')
   })
 
   it('rejects invalid input, excessive line counts, and unknown models', () => {

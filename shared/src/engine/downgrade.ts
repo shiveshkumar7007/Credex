@@ -1,7 +1,11 @@
 import { calculateBatchLever } from './batch.js'
 import { calculateCachingLever } from './caching.js'
 import { DEFAULT_ENGINE_CONFIG, type EngineConfig } from './config.js'
-import { getModelPricing, resolveActiveModelRates } from './current-cost.js'
+import {
+  getModelPricing,
+  isModelEligibleForRecommendation,
+  resolveActiveModelRates,
+} from './current-cost.js'
 import type { EngineWarning } from './types.js'
 import { modelPricing } from '../pricing.js'
 import { getModelTier, isTierAcceptable, type QualityTier } from '../tiers.js'
@@ -78,6 +82,14 @@ export function downgradeLine(
     parsed.taskType,
   )
   const warnings: EngineWarning[] = []
+  if (current.lifecycleStatus === 'deprecated') {
+    warnings.push({
+      code: 'current-model-deprecated',
+      message:
+        current.deprecationNote ??
+        `${current.displayName} is deprecated; consider migrating to an active replacement.`,
+    })
+  }
 
   if (!currentAcceptable) {
     warnings.push({
@@ -102,6 +114,9 @@ export function downgradeLine(
     if (!providerAllowed) {
       return false
     }
+    if (!isModelEligibleForRecommendation(model, config) && model.modelId !== current.modelId) {
+      return false
+    }
     const tier = getModelTier(model.modelId, parsed.taskType).tier
     return isTierAcceptable(tier, parsed.qualityRequirement, parsed.taskType)
   })
@@ -112,6 +127,7 @@ export function downgradeLine(
       const tier = getModelTier(model.modelId, parsed.taskType).tier
       return {
         modelId: model.modelId,
+        lifecycleStatus: model.lifecycleStatus,
         tier,
         listCost: evaluated.listCost,
         postBatchCost: evaluated.costAfterBatch,
@@ -121,6 +137,12 @@ export function downgradeLine(
       const costDiff = left.postBatchCost - right.postBatchCost
       if (Math.abs(costDiff) > 1e-12) {
         return costDiff
+      }
+      if (left.lifecycleStatus !== 'deprecated' && right.lifecycleStatus === 'deprecated') {
+        return -1
+      }
+      if (right.lifecycleStatus !== 'deprecated' && left.lifecycleStatus === 'deprecated') {
+        return 1
       }
       // Tie-break 1: prefer the current model.
       if (left.modelId === current.modelId && right.modelId !== current.modelId) {
