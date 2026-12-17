@@ -1,0 +1,615 @@
+import { useState, type FormEvent } from 'react'
+import { modelPricing } from '@credex/shared'
+import type { Provider, QualityRequirement, TaskType, WorkloadLine } from '@credex/shared'
+import {
+  EXAMPLE_WORKLOAD,
+  PROVIDER_OPTIONS,
+  QUALITY_REQUIREMENT_OPTIONS,
+  TASK_TYPE_OPTIONS,
+  createDefaultDraftLine,
+  getDefaultModelForProvider,
+  getLifecycleBadgeLabel,
+  getModelOptionLabel,
+  getModelsForProvider,
+  nextLineId,
+  workloadLineToDraft,
+  type DraftWorkloadLine,
+} from '../data/workloadOptions'
+import {
+  clearPersistedWorkloadState,
+  loadPersistedWorkloadState,
+  savePersistedWorkloadState,
+} from '../lib/storage'
+import { validateDraftLines, type DraftFieldName, type DraftLineErrors } from '../lib/validation'
+
+export interface WorkloadFormSubmitPayload {
+  lines: WorkloadLine[]
+  onlyCurrentProvider: boolean
+}
+
+interface WorkloadFormProps {
+  onCalculate: (payload: WorkloadFormSubmitPayload) => void
+}
+
+function getInitialDraftState(): {
+  drafts: DraftWorkloadLine[]
+  onlyCurrentProvider: boolean
+} {
+  const saved = loadPersistedWorkloadState()
+  if (saved) {
+    return {
+      drafts: saved.lines.map(workloadLineToDraft),
+      onlyCurrentProvider: saved.onlyCurrentProvider,
+    }
+  }
+  return {
+    drafts: [createDefaultDraftLine()],
+    onlyCurrentProvider: false,
+  }
+}
+
+export default function WorkloadForm({ onCalculate }: WorkloadFormProps) {
+  const [initialState] = useState(getInitialDraftState)
+  const [drafts, setDrafts] = useState<DraftWorkloadLine[]>(initialState.drafts)
+  const [onlyCurrentProvider, setOnlyCurrentProvider] = useState<boolean>(
+    initialState.onlyCurrentProvider,
+  )
+  const [lineErrors, setLineErrors] = useState<Record<string, DraftLineErrors>>({})
+  const [formError, setFormError] = useState<string | null>(null)
+
+  function persistIfValid(nextDrafts: DraftWorkloadLine[], nextRestrict: boolean): void {
+    const check = validateDraftLines(nextDrafts)
+    if (check.validLines) {
+      savePersistedWorkloadState({
+        lines: check.validLines,
+        onlyCurrentProvider: nextRestrict,
+      })
+    }
+  }
+
+  function updateDraft(
+    lineId: string,
+    patch: Partial<DraftWorkloadLine>,
+    clearedFields: DraftFieldName[] = [],
+  ): void {
+    const nextDrafts = drafts.map((line) => (line.id === lineId ? { ...line, ...patch } : line))
+    setDrafts(nextDrafts)
+    if (clearedFields.length > 0 && lineErrors[lineId]) {
+      const nextLineError = { ...lineErrors[lineId] }
+      for (const field of clearedFields) {
+        delete nextLineError[field]
+      }
+      setLineErrors((prev) => ({ ...prev, [lineId]: nextLineError }))
+    }
+    setFormError(null)
+    persistIfValid(nextDrafts, onlyCurrentProvider)
+  }
+
+  function handleProviderChange(lineId: string, provider: Provider): void {
+    const defaultModelId = getDefaultModelForProvider(provider)
+    updateDraft(lineId, { provider, modelId: defaultModelId }, ['provider', 'modelId'])
+  }
+
+  function handleAddLine(): void {
+    if (drafts.length >= 20) return
+    const lastProvider = drafts[drafts.length - 1]?.provider ?? 'openai'
+    const nextDrafts = [...drafts, createDefaultDraftLine(lastProvider)]
+    setDrafts(nextDrafts)
+    setFormError(null)
+    persistIfValid(nextDrafts, onlyCurrentProvider)
+  }
+
+  function handleDuplicateLine(lineId: string): void {
+    if (drafts.length >= 20) return
+    const index = drafts.findIndex((line) => line.id === lineId)
+    if (index === -1) return
+    const source = drafts[index]
+    if (!source) return
+    const copy: DraftWorkloadLine = { ...source, id: nextLineId() }
+    const nextDrafts = [...drafts.slice(0, index + 1), copy, ...drafts.slice(index + 1)]
+    setDrafts(nextDrafts)
+    setFormError(null)
+    persistIfValid(nextDrafts, onlyCurrentProvider)
+  }
+
+  function handleRemoveLine(lineId: string): void {
+    if (drafts.length <= 1) return
+    const nextDrafts = drafts.filter((line) => line.id !== lineId)
+    setDrafts(nextDrafts)
+    setLineErrors((prev) => {
+      const next = { ...prev }
+      delete next[lineId]
+      return next
+    })
+    setFormError(null)
+    persistIfValid(nextDrafts, onlyCurrentProvider)
+  }
+
+  function handleLoadExample(): void {
+    const nextDrafts = EXAMPLE_WORKLOAD.map(workloadLineToDraft)
+    setDrafts(nextDrafts)
+    setLineErrors({})
+    setFormError(null)
+    persistIfValid(nextDrafts, onlyCurrentProvider)
+    onCalculate({
+      lines: [...EXAMPLE_WORKLOAD],
+      onlyCurrentProvider,
+    })
+  }
+
+  function handleReset(): void {
+    clearPersistedWorkloadState()
+    const freshDrafts = [createDefaultDraftLine()]
+    setDrafts(freshDrafts)
+    setOnlyCurrentProvider(false)
+    setLineErrors({})
+    setFormError(null)
+  }
+
+  function handleToggleProviderRestriction(checked: boolean): void {
+    setOnlyCurrentProvider(checked)
+    persistIfValid(drafts, checked)
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault()
+    const outcome = validateDraftLines(drafts)
+    setLineErrors(outcome.lineErrors)
+    setFormError(outcome.formError)
+    if (!outcome.validLines) {
+      return
+    }
+    savePersistedWorkloadState({
+      lines: outcome.validLines,
+      onlyCurrentProvider,
+    })
+    onCalculate({
+      lines: outcome.validLines,
+      onlyCurrentProvider,
+    })
+  }
+
+  const inputClass =
+    'mt-1.5 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300'
+  const invalidInputClass =
+    'mt-1.5 block w-full rounded-lg border border-rose-400 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300'
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      aria-label="Workload cost estimator"
+      className="space-y-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleLoadExample}
+            className="rounded-lg border border-cyan-400/50 bg-cyan-950/60 px-3.5 py-2 text-sm font-medium text-cyan-200 transition hover:bg-cyan-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+          >
+            Load example
+          </button>
+          <button
+            type="button"
+            onClick={handleAddLine}
+            disabled={drafts.length >= 20}
+            className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm font-medium text-slate-100 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+          >
+            Add workload line ({drafts.length}/20)
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="rounded-lg border border-slate-700 bg-transparent px-3.5 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+          >
+            Reset
+          </button>
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-slate-200">
+          <input
+            type="checkbox"
+            checked={onlyCurrentProvider}
+            onChange={(event) => handleToggleProviderRestriction(event.target.checked)}
+            className="size-4 rounded border-slate-600 bg-slate-950 text-cyan-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+          />
+          <span>Only consider my current provider</span>
+        </label>
+      </div>
+
+      {formError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-500/60 bg-rose-950/60 px-4 py-3 text-sm text-rose-100"
+        >
+          {formError}
+        </div>
+      ) : null}
+
+      <div className="space-y-5">
+        {drafts.map((line, index) => {
+          const errors = lineErrors[line.id] ?? {}
+          const providerModels = getModelsForProvider(line.provider)
+          const selectedModel = modelPricing.find((model) => model.modelId === line.modelId)
+          const lifecycleBadge = selectedModel
+            ? getLifecycleBadgeLabel(selectedModel.lifecycleStatus)
+            : null
+
+          const prefix = `line-${index}`
+          const modelHintId = `${prefix}-model-hint`
+          const reqHintId = `${prefix}-req-hint`
+          const inHintId = `${prefix}-in-hint`
+          const outHintId = `${prefix}-out-hint`
+          const prefixHintId = `${prefix}-prefix-hint`
+          const batchHintId = `${prefix}-batch-hint`
+
+          return (
+            <fieldset
+              key={line.id}
+              className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-sm"
+            >
+              <legend className="px-1 text-base font-semibold text-slate-100">
+                Workload line {index + 1}
+              </legend>
+              <div className="mb-4 flex flex-wrap items-center justify-end gap-2 border-b border-slate-800 pb-3">
+                <button
+                  type="button"
+                  onClick={() => handleDuplicateLine(line.id)}
+                  disabled={drafts.length >= 20}
+                  aria-label={`Duplicate line ${index + 1}`}
+                  className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  Duplicate line
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveLine(line.id)}
+                  disabled={drafts.length <= 1}
+                  aria-label={`Remove line ${index + 1}`}
+                  className="rounded-md border border-slate-700 bg-transparent px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  Remove line
+                </button>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor={`${prefix}-provider`}
+                    className="block text-sm font-medium text-slate-200"
+                  >
+                    Provider
+                  </label>
+                  <select
+                    id={`${prefix}-provider`}
+                    value={line.provider}
+                    aria-invalid={Boolean(errors.provider)}
+                    aria-describedby={errors.provider ? `${prefix}-provider-err` : undefined}
+                    onChange={(event) =>
+                      handleProviderChange(line.id, event.target.value as Provider)
+                    }
+                    className={errors.provider ? invalidInputClass : inputClass}
+                  >
+                    {PROVIDER_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.provider ? (
+                    <p id={`${prefix}-provider-err`} className="mt-1 text-xs text-rose-300">
+                      {errors.provider}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor={`${prefix}-model`}
+                      className="block text-sm font-medium text-slate-200"
+                    >
+                      Model
+                    </label>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {lifecycleBadge ? (
+                        <span className="rounded-full border border-amber-400/60 bg-amber-950/70 px-2.5 py-0.5 text-xs font-medium text-amber-200">
+                          {lifecycleBadge}
+                        </span>
+                      ) : null}
+                      {selectedModel?.pricingVerified === false ? (
+                        <span className="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-xs font-medium text-slate-200">
+                          Unverified rate
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <select
+                    id={`${prefix}-model`}
+                    value={line.modelId}
+                    aria-invalid={Boolean(errors.modelId)}
+                    aria-describedby={
+                      errors.modelId ? `${prefix}-model-err ${modelHintId}` : modelHintId
+                    }
+                    onChange={(event) =>
+                      updateDraft(line.id, { modelId: event.target.value }, ['modelId'])
+                    }
+                    className={errors.modelId ? invalidInputClass : inputClass}
+                  >
+                    {providerModels.map((model) => (
+                      <option key={model.modelId} value={model.modelId}>
+                        {getModelOptionLabel(model)}
+                      </option>
+                    ))}
+                  </select>
+                  <p id={modelHintId} className="mt-1 text-xs text-slate-400">
+                    {selectedModel
+                      ? `$${selectedModel.standard.inputPerMillion}/1M in · $${selectedModel.standard.outputPerMillion}/1M out${
+                          selectedModel.hasPeakOffPeak ? ' (off-peak; engine blends peak)' : ''
+                        }`
+                      : 'Select your current production model.'}
+                  </p>
+                  {errors.modelId ? (
+                    <p id={`${prefix}-model-err`} className="mt-1 text-xs text-rose-300">
+                      {errors.modelId}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`${prefix}-req`}
+                    className="block text-sm font-medium text-slate-200"
+                  >
+                    Requests per month
+                  </label>
+                  <input
+                    id={`${prefix}-req`}
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={line.requestsPerMonth}
+                    aria-invalid={Boolean(errors.requestsPerMonth)}
+                    aria-describedby={
+                      errors.requestsPerMonth ? `${prefix}-req-err ${reqHintId}` : reqHintId
+                    }
+                    onChange={(event) =>
+                      updateDraft(line.id, { requestsPerMonth: event.target.value }, [
+                        'requestsPerMonth',
+                      ])
+                    }
+                    className={errors.requestsPerMonth ? invalidInputClass : inputClass}
+                  />
+                  <p id={reqHintId} className="mt-1 text-xs text-slate-400">
+                    Total API calls per 30-day month.
+                  </p>
+                  {errors.requestsPerMonth ? (
+                    <p id={`${prefix}-req-err`} className="mt-1 text-xs text-rose-300">
+                      {errors.requestsPerMonth}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`${prefix}-in`}
+                    className="block text-sm font-medium text-slate-200"
+                  >
+                    Average input tokens
+                  </label>
+                  <input
+                    id={`${prefix}-in`}
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={line.averageInputTokens}
+                    aria-invalid={Boolean(errors.averageInputTokens)}
+                    aria-describedby={
+                      errors.averageInputTokens ? `${prefix}-in-err ${inHintId}` : inHintId
+                    }
+                    onChange={(event) =>
+                      updateDraft(line.id, { averageInputTokens: event.target.value }, [
+                        'averageInputTokens',
+                      ])
+                    }
+                    className={errors.averageInputTokens ? invalidInputClass : inputClass}
+                  />
+                  <p id={inHintId} className="mt-1 text-xs text-slate-400">
+                    Mean prompt tokens per call (including system prompt).
+                  </p>
+                  {errors.averageInputTokens ? (
+                    <p id={`${prefix}-in-err`} className="mt-1 text-xs text-rose-300">
+                      {errors.averageInputTokens}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`${prefix}-out`}
+                    className="block text-sm font-medium text-slate-200"
+                  >
+                    Average output tokens
+                  </label>
+                  <input
+                    id={`${prefix}-out`}
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={line.averageOutputTokens}
+                    aria-invalid={Boolean(errors.averageOutputTokens)}
+                    aria-describedby={
+                      errors.averageOutputTokens ? `${prefix}-out-err ${outHintId}` : outHintId
+                    }
+                    onChange={(event) =>
+                      updateDraft(line.id, { averageOutputTokens: event.target.value }, [
+                        'averageOutputTokens',
+                      ])
+                    }
+                    className={errors.averageOutputTokens ? invalidInputClass : inputClass}
+                  />
+                  <p id={outHintId} className="mt-1 text-xs text-slate-400">
+                    Mean completion tokens per call.
+                  </p>
+                  {errors.averageOutputTokens ? (
+                    <p id={`${prefix}-out-err`} className="mt-1 text-xs text-rose-300">
+                      {errors.averageOutputTokens}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`${prefix}-task`}
+                    className="block text-sm font-medium text-slate-200"
+                  >
+                    Task type
+                  </label>
+                  <select
+                    id={`${prefix}-task`}
+                    value={line.taskType}
+                    onChange={(event) =>
+                      updateDraft(line.id, { taskType: event.target.value as TaskType }, [
+                        'taskType',
+                      ])
+                    }
+                    className={inputClass}
+                  >
+                    {TASK_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {TASK_TYPE_OPTIONS.find((item) => item.value === line.taskType)?.hint}
+                  </p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`${prefix}-quality`}
+                    className="block text-sm font-medium text-slate-200"
+                  >
+                    Quality requirement
+                  </label>
+                  <select
+                    id={`${prefix}-quality`}
+                    value={line.qualityRequirement}
+                    onChange={(event) =>
+                      updateDraft(
+                        line.id,
+                        { qualityRequirement: event.target.value as QualityRequirement },
+                        ['qualityRequirement'],
+                      )
+                    }
+                    className={inputClass}
+                  >
+                    {QUALITY_REQUIREMENT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {
+                      QUALITY_REQUIREMENT_OPTIONS.find(
+                        (item) => item.value === line.qualityRequirement,
+                      )?.hint
+                    }
+                  </p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`${prefix}-prefix`}
+                    className="block text-sm font-medium text-slate-200"
+                  >
+                    Repeated-prefix share (%)
+                  </label>
+                  <input
+                    id={`${prefix}-prefix`}
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={line.repeatedPrefixPercent}
+                    aria-invalid={Boolean(errors.repeatedPrefixPercent)}
+                    aria-describedby={
+                      errors.repeatedPrefixPercent
+                        ? `${prefix}-prefix-err ${prefixHintId}`
+                        : prefixHintId
+                    }
+                    onChange={(event) =>
+                      updateDraft(line.id, { repeatedPrefixPercent: event.target.value }, [
+                        'repeatedPrefixPercent',
+                      ])
+                    }
+                    className={errors.repeatedPrefixPercent ? invalidInputClass : inputClass}
+                  />
+                  <p id={prefixHintId} className="mt-1 text-xs text-slate-400">
+                    Share of input tokens reused from a stable system/context prefix (0–100%).
+                  </p>
+                  {errors.repeatedPrefixPercent ? (
+                    <p id={`${prefix}-prefix-err`} className="mt-1 text-xs text-rose-300">
+                      {errors.repeatedPrefixPercent}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`${prefix}-batch`}
+                    className="block text-sm font-medium text-slate-200"
+                  >
+                    Batchable share (%)
+                  </label>
+                  <input
+                    id={`${prefix}-batch`}
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={line.batchablePercent}
+                    aria-invalid={Boolean(errors.batchablePercent)}
+                    aria-describedby={
+                      errors.batchablePercent ? `${prefix}-batch-err ${batchHintId}` : batchHintId
+                    }
+                    onChange={(event) =>
+                      updateDraft(line.id, { batchablePercent: event.target.value }, [
+                        'batchablePercent',
+                      ])
+                    }
+                    className={errors.batchablePercent ? invalidInputClass : inputClass}
+                  />
+                  <p id={batchHintId} className="mt-1 text-xs text-slate-400">
+                    Share of requests that can wait up to 24 hours for async Batch APIs (0–100%).
+                  </p>
+                  {errors.batchablePercent ? (
+                    <p id={`${prefix}-batch-err`} className="mt-1 text-xs text-rose-300">
+                      {errors.batchablePercent}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            </fieldset>
+          )
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="text-xs text-slate-400">
+          Calculations run locally in your browser via `@credex/shared`. No form data is sent to a
+          server yet.
+        </p>
+        <button
+          type="submit"
+          className="rounded-xl bg-cyan-300 px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+        >
+          Calculate savings
+        </button>
+      </div>
+    </form>
+  )
+}

@@ -12,6 +12,7 @@ export { modelPricing } from './pricing.js'
 export type {
   BatchPrice,
   LongContextPrice,
+  ModelLifecycleStatus,
   ModelPricing,
   PriceSource,
   PricedProvider,
