@@ -49,17 +49,19 @@ function App() {
       <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-8 sm:px-8">
         <header
           className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5"
-          aria-label="Credex"
+          aria-label="TokenLedger"
         >
           <div className="flex items-center gap-3">
             <span
               className="grid size-10 place-items-center rounded-xl bg-cyan-300 font-bold text-slate-950"
               aria-hidden="true"
             >
-              C
+              T
             </span>
             <div>
-              <span className="text-lg font-semibold tracking-tight text-slate-100">Credex</span>
+              <span className="text-lg font-semibold tracking-tight text-slate-100">
+                TokenLedger
+              </span>
               <p className="text-xs text-slate-400">Deterministic LLM Cost Optimizer</p>
             </div>
           </div>
@@ -98,7 +100,7 @@ function App() {
         </main>
 
         <footer className="border-t border-slate-800 pt-5 text-sm text-slate-300">
-          Credex · Early development · Deterministic engine runs locally in browser
+          TokenLedger · Deterministic LLM Cost Optimizer · Runs locally in your browser
         </footer>
       </div>
     </div>

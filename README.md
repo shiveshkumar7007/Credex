@@ -1,6 +1,6 @@
-# Credex — LLM Cost Optimizer
+# TokenLedger — LLM Cost Optimizer
 
-Credex (working project repo for the Meterline LLM Cost Optimizer take-home) is an early-stage, free LLM cost optimizer for engineering teams that want to understand and compare their model spend. The current build includes a 6-provider / 21-model pricing and quality-tier catalog (with lifecycle status flags and unverified entries excluded from recommendations), a deterministic 5-lever cost engine in `/shared`, independent hand-check fixtures, and a hardened Express + Neon Postgres (Drizzle ORM) API/health skeleton ready to serve the React app; the workload form, results UI, and AI intake follow next.
+TokenLedger (built in the `Credex` repository for the Meterline LLM Cost Optimizer take-home) is an early-stage, free LLM cost optimizer for engineering teams that want to understand and compare their model spend. The current build includes a 6-provider / 21-model pricing and quality-tier catalog (with lifecycle status flags and unverified entries excluded from recommendations), a deterministic 5-lever cost engine in `/shared`, an accessible React workload form and results page with a lazy-loaded lever chart, independent hand-check fixtures, and a hardened Express + Neon Postgres (Drizzle ORM) API/health skeleton; AI plain-English intake, share URLs, email delivery, and OG images follow next.
 
 See [docs/assumptions.md](./docs/assumptions.md) for all default engine modeling assumptions, and [ARCHITECTURE.md](./ARCHITECTURE.md) for the lever order and system design.
 
@@ -61,7 +61,7 @@ Follow [`docs/deploy-checklist.md`](docs/deploy-checklist.md) and [`render.yaml`
 
 ## Current limits
 
-The deterministic cost engine, pricing/tier tables, and initial Neon Postgres schema/migration are implemented, while the workload form, results page, LLM intake route, report/lead persistence API endpoints, email capture, public report pages, and Open Graph image endpoint are not implemented yet. Pricing entries were checked via search summaries; page text not fetched; owner spot-check pending. Remaining unverified caching and provisional Groq open-weight fields are marked `TODO: verify`, and prices may change. Note that `Credex` is currently a working placeholder matching the repository/company name until the owner chooses a product name.
+The deterministic cost engine, pricing/tier tables, initial Neon Postgres schema/migration, client workload form, and client results page (including lazy-loaded SVG lever chart) are implemented, while the LLM intake route, report/lead persistence API endpoints, email capture delivery, public report share URLs (`/r/:id`), and Open Graph image endpoint are not implemented yet. Pricing entries were checked via search summaries; page text not fetched; owner spot-check pending. Remaining unverified caching and provisional Groq open-weight fields are marked `TODO: verify`, and prices may change. `TokenLedger` was chosen by the AI agent as the proposed product name on 2026-12-17 (replacing the temporary `Credex` placeholder, subject to owner veto).
 
 ## Decisions
 

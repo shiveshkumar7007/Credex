@@ -602,8 +602,8 @@ export default function WorkloadForm({ onCalculate, onReset }: WorkloadFormProps
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-xs text-slate-400">
-          Calculations run locally in your browser via `@credex/shared`. No form data is sent to a
-          server yet.
+          Calculations run locally in your browser via the deterministic shared engine. No form data
+          is sent to a server yet.
         </p>
         <button
           type="submit"

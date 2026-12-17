@@ -7,9 +7,10 @@ describe('App shell, end-to-end calculation, and provider restriction flow', () 
     window.localStorage.clear()
   })
 
-  it('renders the workload form inside main with header and footer outside main', () => {
+  it('renders TokenLedger and the workload form inside main with header and footer outside main', () => {
     const { container } = render(<App />)
 
+    expect(screen.getByText('TokenLedger')).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: /Estimate real LLM API savings/i }),
     ).toBeInTheDocument()
