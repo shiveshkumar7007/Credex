@@ -79,10 +79,10 @@ function sumCents(values: number[]): number {
 }
 
 describe('engine property invariants (seeded deterministic generator)', () => {
-  it('holds all accounting, tier, non-negativity, line-to-total cent reconciliation, and top-option invariants across 200 generated workloads', () => {
+  it('holds all accounting, tier, non-negativity, line-to-total cent reconciliation, and top-option invariants across 500 generated workloads', () => {
     const rng = createSeededRng(20261217)
 
-    for (let trial = 0; trial < 200; trial += 1) {
+    for (let trial = 0; trial < 500; trial += 1) {
       const lineCount = Math.floor(rng() * 4) + 1
       const workload = Array.from({ length: lineCount }, () => generateWorkloadLine(rng))
       const result = calculateEngine(workload, DEFAULT_ENGINE_CONFIG)

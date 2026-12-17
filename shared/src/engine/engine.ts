@@ -4,10 +4,9 @@ import { DEFAULT_ENGINE_CONFIG, type EngineConfig } from './config.js'
 import {
   assertProviderMatchesModel,
   getModelPricing,
-  isModelEligibleForRecommendation,
   resolveActiveModelRates,
 } from './current-cost.js'
-import { costForModel, downgradeLine } from './downgrade.js'
+import { costForModel, downgradeLine, rankAcceptableCandidates } from './downgrade.js'
 import { calculateRoutingLever } from './routing.js'
 import type {
   EngineLineResult,
@@ -16,16 +15,8 @@ import type {
   LeverSavings,
   ModelOption,
 } from './types.js'
-import { modelPricing } from '../pricing.js'
 import { workloadLinesSchema } from '../report.js'
-import { getModelTier, isTierAcceptable, type QualityTier } from '../tiers.js'
 import type { WorkloadLine } from '../workload.js'
-
-const TIER_RANK: Record<QualityTier, number> = {
-  frontier: 3,
-  mid: 2,
-  small: 1,
-}
 
 const ALREADY_EFFICIENT_THRESHOLD = 0.05
 const LARGE_SAVINGS_WARNING_THRESHOLD = 0.9
@@ -278,71 +269,15 @@ export function calculateEngineLineUnrounded(
 }
 
 function getTopOptionsUnrounded(line: WorkloadLine, config: EngineConfig) {
-  const acceptableModels = modelPricing.filter((model) => {
-    const providerAllowed =
-      config.restrictToProviders.length === 0 ||
-      config.restrictToProviders.includes(model.provider) ||
-      model.modelId === line.modelId
-    if (!providerAllowed) {
-      return false
-    }
-    if (!isModelEligibleForRecommendation(model, config) && model.modelId !== line.modelId) {
-      return false
-    }
-    const tier = getModelTier(model.modelId, line.taskType).tier
-    return isTierAcceptable(tier, line.qualityRequirement, line.taskType)
-  })
-
-  return acceptableModels
-    .map((model) => {
-      const listCost = costForModel(line, model.modelId, config)
-      const caching = calculateCachingLever(line, model.modelId, listCost, config)
-      const batch = calculateBatchLever(line, model.modelId, caching.costAfterCaching, config)
-      const routing = calculateRoutingLever(line, model.modelId, batch.costAfterBatch, config)
-      const finalCost = Math.max(
-        0,
-        routing.costAfterRouting * (1 - config.committedCapacityDiscount),
-      )
-      const tier = getModelTier(model.modelId, line.taskType).tier
-
-      return {
-        modelId: model.modelId,
-        lifecycleStatus: model.lifecycleStatus,
-        displayName: model.displayName,
-        unroundedFinalCost: finalCost,
-        tier,
-        tradeOff:
-          tier === 'frontier'
-            ? 'Highest quality margin, usually highest cost.'
-            : tier === 'mid'
-              ? 'Balanced quality and cost; may need an evaluation.'
-              : 'Lowest cost; validate difficult or agentic requests.',
-      }
-    })
-    .sort((left, right) => {
-      const diff = left.unroundedFinalCost - right.unroundedFinalCost
-      if (Math.abs(diff) > 1e-12) {
-        return diff
-      }
-      if (left.lifecycleStatus !== 'deprecated' && right.lifecycleStatus === 'deprecated') {
-        return -1
-      }
-      if (right.lifecycleStatus !== 'deprecated' && left.lifecycleStatus === 'deprecated') {
-        return 1
-      }
-      if (left.modelId === line.modelId && right.modelId !== line.modelId) {
-        return -1
-      }
-      if (right.modelId === line.modelId && left.modelId !== line.modelId) {
-        return 1
-      }
-      const tierDiff = TIER_RANK[right.tier] - TIER_RANK[left.tier]
-      if (tierDiff !== 0) {
-        return tierDiff
-      }
-      return left.modelId.localeCompare(right.modelId)
-    })
+  return rankAcceptableCandidates(line, config, true)
     .slice(0, 3)
+    .map((candidate) => ({
+      modelId: candidate.modelId,
+      displayName: candidate.displayName,
+      unroundedFinalCost: candidate.finalCost,
+      tier: candidate.tier,
+      tradeOff: candidate.tradeOff,
+    }))
 }
 
 function roundCents(value: number): number {

@@ -6,8 +6,9 @@ import {
   isModelEligibleForRecommendation,
   resolveActiveModelRates,
 } from './current-cost.js'
+import { calculateRoutingLever } from './routing.js'
 import type { EngineWarning } from './types.js'
-import { modelPricing } from '../pricing.js'
+import { modelPricing, type ModelLifecycleStatus } from '../pricing.js'
 import { getModelTier, isTierAcceptable, type QualityTier } from '../tiers.js'
 import { workloadLineSchema, type WorkloadLine } from '../workload.js'
 
@@ -61,6 +62,117 @@ export function evaluateCandidateAfterCachingAndBatch(
   }
 }
 
+export interface RankedCandidate {
+  modelId: string
+  displayName: string
+  lifecycleStatus: ModelLifecycleStatus
+  tier: QualityTier
+  listCost: number
+  costAfterCaching: number
+  costAfterBatch: number
+  costAfterRouting: number
+  finalCost: number
+  tradeOff: string
+}
+
+export function evaluateCandidateFullPipeline(
+  line: WorkloadLine,
+  modelId: string,
+  config: EngineConfig = DEFAULT_ENGINE_CONFIG,
+): {
+  listCost: number
+  costAfterCaching: number
+  costAfterBatch: number
+  costAfterRouting: number
+  finalCost: number
+  cachingSavings: number
+  batchSavings: number
+  routingSavings: number
+} {
+  const evaluated = evaluateCandidateAfterCachingAndBatch(line, modelId, config)
+  const routing = calculateRoutingLever(line, modelId, evaluated.costAfterBatch, config)
+  const finalCost = Math.max(0, routing.costAfterRouting * (1 - config.committedCapacityDiscount))
+  return {
+    ...evaluated,
+    costAfterRouting: routing.costAfterRouting,
+    finalCost,
+    routingSavings: routing.savings,
+  }
+}
+
+export function rankAcceptableCandidates(
+  line: WorkloadLine,
+  config: EngineConfig = DEFAULT_ENGINE_CONFIG,
+  includeCurrentFallback = true,
+): RankedCandidate[] {
+  const parsed = workloadLineSchema.parse(line)
+  const acceptableModels = modelPricing.filter((model) => {
+    const providerAllowed =
+      config.restrictToProviders.length === 0 ||
+      config.restrictToProviders.includes(model.provider) ||
+      (includeCurrentFallback && model.modelId === parsed.modelId)
+    if (!providerAllowed) {
+      return false
+    }
+    if (
+      !isModelEligibleForRecommendation(model, config) &&
+      !(includeCurrentFallback && model.modelId === parsed.modelId)
+    ) {
+      return false
+    }
+    const tier = getModelTier(model.modelId, parsed.taskType).tier
+    return isTierAcceptable(tier, parsed.qualityRequirement, parsed.taskType)
+  })
+
+  return acceptableModels
+    .map((model) => {
+      const evaluated = evaluateCandidateFullPipeline(parsed, model.modelId, config)
+      const tier = getModelTier(model.modelId, parsed.taskType).tier
+      return {
+        modelId: model.modelId,
+        displayName: model.displayName,
+        lifecycleStatus: model.lifecycleStatus,
+        tier,
+        listCost: evaluated.listCost,
+        costAfterCaching: evaluated.costAfterCaching,
+        costAfterBatch: evaluated.costAfterBatch,
+        costAfterRouting: evaluated.costAfterRouting,
+        finalCost: evaluated.finalCost,
+        tradeOff:
+          tier === 'frontier'
+            ? 'Highest quality margin, usually highest cost.'
+            : tier === 'mid'
+              ? 'Balanced quality and cost; may need an evaluation.'
+              : 'Lowest cost; validate difficult or agentic requests.',
+      }
+    })
+    .sort((left, right) => {
+      const costDiff = left.finalCost - right.finalCost
+      if (Math.abs(costDiff) > 1e-12) {
+        return costDiff
+      }
+      if (left.lifecycleStatus !== 'deprecated' && right.lifecycleStatus === 'deprecated') {
+        return -1
+      }
+      if (right.lifecycleStatus !== 'deprecated' && left.lifecycleStatus === 'deprecated') {
+        return 1
+      }
+      // Tie-break 1: prefer the current model.
+      if (left.modelId === parsed.modelId && right.modelId !== parsed.modelId) {
+        return -1
+      }
+      if (right.modelId === parsed.modelId && left.modelId !== parsed.modelId) {
+        return 1
+      }
+      // Tie-break 2: prefer the higher quality tier.
+      const tierDiff = TIER_RANK[right.tier] - TIER_RANK[left.tier]
+      if (tierDiff !== 0) {
+        return tierDiff
+      }
+      return left.modelId.localeCompare(right.modelId)
+    })
+}
+
 export function downgradeLine(
   line: WorkloadLine,
   config: EngineConfig = DEFAULT_ENGINE_CONFIG,
@@ -106,58 +218,7 @@ export function downgradeLine(
     }
   }
 
-  const acceptableCandidates = modelPricing.filter((model) => {
-    const providerAllowed =
-      config.restrictToProviders.length === 0 ||
-      config.restrictToProviders.includes(model.provider) ||
-      model.modelId === current.modelId
-    if (!providerAllowed) {
-      return false
-    }
-    if (!isModelEligibleForRecommendation(model, config) && model.modelId !== current.modelId) {
-      return false
-    }
-    const tier = getModelTier(model.modelId, parsed.taskType).tier
-    return isTierAcceptable(tier, parsed.qualityRequirement, parsed.taskType)
-  })
-
-  const ranked = acceptableCandidates
-    .map((model) => {
-      const evaluated = evaluateCandidateAfterCachingAndBatch(parsed, model.modelId, config)
-      const tier = getModelTier(model.modelId, parsed.taskType).tier
-      return {
-        modelId: model.modelId,
-        lifecycleStatus: model.lifecycleStatus,
-        tier,
-        listCost: evaluated.listCost,
-        postBatchCost: evaluated.costAfterBatch,
-      }
-    })
-    .sort((left, right) => {
-      const costDiff = left.postBatchCost - right.postBatchCost
-      if (Math.abs(costDiff) > 1e-12) {
-        return costDiff
-      }
-      if (left.lifecycleStatus !== 'deprecated' && right.lifecycleStatus === 'deprecated') {
-        return -1
-      }
-      if (right.lifecycleStatus !== 'deprecated' && left.lifecycleStatus === 'deprecated') {
-        return 1
-      }
-      // Tie-break 1: prefer the current model.
-      if (left.modelId === current.modelId && right.modelId !== current.modelId) {
-        return -1
-      }
-      if (right.modelId === current.modelId && left.modelId !== current.modelId) {
-        return 1
-      }
-      // Tie-break 2: prefer the higher quality tier.
-      const tierDiff = TIER_RANK[right.tier] - TIER_RANK[left.tier]
-      if (tierDiff !== 0) {
-        return tierDiff
-      }
-      return left.modelId.localeCompare(right.modelId)
-    })
+  const ranked = rankAcceptableCandidates(parsed, config, true)
 
   const chosen = ranked[0]
   if (!chosen) {
