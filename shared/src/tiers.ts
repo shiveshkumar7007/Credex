@@ -2,9 +2,12 @@ import type { ModelId, QualityRequirement, TaskType } from './workload.js'
 
 export type QualityTier = 'frontier' | 'mid' | 'small'
 
+export type TierSourceStatus = 'search-grounded' | 'todo-verify'
+
 export interface ModelTierPlacement {
   tier: QualityTier
   sourceUrl: string
+  sourceStatus: TierSourceStatus
   checkedOn: string
   judgmentNote: string
 }
@@ -31,7 +34,8 @@ export const modelTierPlacements: Readonly<Record<ModelId, TaskTierMap>> = {
   'gpt-6.2-sol': createPlacement(
     'mid',
     'https://developers.openai.com/api/docs/models/gpt-6.2-sol',
-    'Workhorse model for everyday tasks, general coding, and scaling agents; judgment: mid across tasks.',
+    'TODO: verify source — page not opened directly; judgment places mid workhorse relative to GPT-6.3 Astra and GPT-6 Luna.',
+    'todo-verify',
   ),
   'gpt-6-luna': createPlacement(
     'small',
@@ -46,7 +50,8 @@ export const modelTierPlacements: Readonly<Record<ModelId, TaskTierMap>> = {
   'gemini-4-hydrogen': createPlacement(
     'mid',
     'https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen',
-    'Fast Gemini 4 model for everyday multimodal and agentic workflows; judgment: mid across task types.',
+    'TODO: verify source — page not opened directly; judgment places mid relative to Gemini 4 Carbon and Flash-Lite.',
+    'todo-verify',
   ),
   'gemini-2.5-flash-lite': createPlacement(
     'small',
@@ -63,12 +68,14 @@ export const modelTierPlacements: Readonly<Record<ModelId, TaskTierMap>> = {
       'rag-qa': 'frontier',
       agentic: 'mid',
     },
-    'Mistral flagship generalist model; judgment places code-generation and agentic at mid until direct benchmarks are opened.',
+    'TODO: verify source — Mistral flagship generalist; judgment places code-generation and agentic at mid without direct opened benchmarks.',
+    'todo-verify',
   ),
   'mistral-small-4-0-26-03': createPlacement(
     'mid',
     'https://docs.mistral.ai/models/mistral-small-4-0-26-03',
-    'Hybrid MoE instruct, reasoning, and agentic coding model; judgment: mid across tasks.',
+    'TODO: verify source — page not opened directly; hybrid MoE instruct/reasoning model placed at mid by judgment.',
+    'todo-verify',
   ),
   'ministral-3b-2512': createPlacement(
     'small',
@@ -83,7 +90,8 @@ export const modelTierPlacements: Readonly<Record<ModelId, TaskTierMap>> = {
   'deepseek-flash': createPlacement(
     'mid',
     'https://api-docs.deepseek.com/news',
-    'DeepSeek-V4.1-Flash-1214 MoE engine with Terminal-Bench 4.1 and OSWorld V2.1 updates; judgment: mid tier.',
+    'TODO: verify source — DeepSeek-V4.1-Flash MoE update (phasing-out target for V4 Pro); judgment places at mid without opened benchmark page.',
+    'todo-verify',
   ),
   'claude-fable-5-2': createPlacement(
     'frontier',
@@ -98,7 +106,8 @@ export const modelTierPlacements: Readonly<Record<ModelId, TaskTierMap>> = {
   'claude-sonnet-5-5': createPlacement(
     'mid',
     'https://platform.claude.com/docs/en/models/sonnet-5-5/overview',
-    'Anthropic speed/intelligence balance for scoped enterprise and coding tasks; judgment: mid across tasks.',
+    'TODO: verify source — page not opened directly; Anthropic speed/intelligence balance placed at mid by judgment.',
+    'todo-verify',
   ),
   'claude-haiku-5-5': createTierPlacement(
     'https://platform.claude.com/docs/en/models/haiku-5-5/overview',
@@ -115,12 +124,14 @@ export const modelTierPlacements: Readonly<Record<ModelId, TaskTierMap>> = {
   'llama-3.3-70b-versatile': createPlacement(
     'mid',
     'https://console.groq.com/docs/model/llama-3.3-70b-versatile',
-    '70B Llama 3.3 model (retired on Groq self-serve Aug 2026); judgment: mid relative to proprietary frontier.',
+    'TODO: verify source — 70B Llama 3.3 (retired on Groq self-serve Aug 2026); judgment places mid relative to proprietary frontier.',
+    'todo-verify',
   ),
   'meta-llama/llama-4-scout-17b-16e-instruct': createPlacement(
     'mid',
     'https://console.groq.com/docs/deprecations',
-    '17B active MoE Llama 4 Scout (deprecated on Groq Jul 2026); judgment: mid tier.',
+    'TODO: verify source — 17B active MoE Llama 4 Scout (deprecated on Groq Jul 2026); judgment: mid tier.',
+    'todo-verify',
   ),
   'llama-3.1-8b-instant': createPlacement(
     'small',
@@ -130,17 +141,20 @@ export const modelTierPlacements: Readonly<Record<ModelId, TaskTierMap>> = {
   'qwen/qwen3.8-27b': createPlacement(
     'frontier',
     'https://console.groq.com/docs/model/qwen-qwen3.8-27b',
-    'Active Groq open-weight preview model with reasoning/thinking effort modes; judgment: top Groq open-weight tier pending direct benchmark check.',
+    'TODO: verify source — active Groq preview model page not opened directly; judgment places top Groq open-weight tier.',
+    'todo-verify',
   ),
   'openai/gpt-oss-120b': createPlacement(
     'mid',
     'https://console.groq.com/docs/model/openai-gpt-oss-120b',
-    'Active 120B production open-weight MoE replacement for Llama 3.3 70B on Groq; judgment: mid relative to proprietary frontier.',
+    'TODO: verify source — active 120B MoE replacement for Llama 3.3 70B; page not opened directly, judgment: mid.',
+    'todo-verify',
   ),
   'openai/gpt-oss-20b': createPlacement(
     'small',
     'https://console.groq.com/docs/model/openai-gpt-oss-20b',
-    'Active 20B production open-weight MoE replacement for Llama 3.1 8B on Groq; small tier.',
+    'TODO: verify source — active 20B MoE replacement for Llama 3.1 8B; page not opened directly, small tier.',
+    'todo-verify',
   ),
 }
 
@@ -175,13 +189,19 @@ export function isTierAcceptable(
   return modelTier === 'frontier' || modelTier === 'mid' || modelTier === 'small'
 }
 
-function createPlacement(tier: QualityTier, sourceUrl: string, judgmentNote: string): TaskTierMap {
+function createPlacement(
+  tier: QualityTier,
+  sourceUrl: string,
+  judgmentNote: string,
+  sourceStatus: TierSourceStatus = 'search-grounded',
+): TaskTierMap {
   return Object.fromEntries(
     taskTypes.map((taskType) => [
       taskType,
       {
         tier,
         sourceUrl,
+        sourceStatus,
         checkedOn,
         judgmentNote,
       },
@@ -193,6 +213,7 @@ function createTierPlacement(
   sourceUrl: string,
   tiers: Record<TaskType, QualityTier>,
   judgmentNote: string,
+  sourceStatus: TierSourceStatus = 'search-grounded',
 ): TaskTierMap {
   return Object.fromEntries(
     taskTypes.map((taskType) => [
@@ -200,6 +221,7 @@ function createTierPlacement(
       {
         tier: tiers[taskType],
         sourceUrl,
+        sourceStatus,
         checkedOn,
         judgmentNote,
       },

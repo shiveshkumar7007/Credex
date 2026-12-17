@@ -13,7 +13,22 @@ const taskTypes: readonly TaskType[] = [
 ]
 
 describe('model tiers', () => {
-  it('gives every priced model a specific non-index, non-pricing model or lifecycle URL per task type', () => {
+  it('gives every priced model a specific non-index, non-pricing model or lifecycle URL per task type and flags TODO sources explicitly', () => {
+    const todoModels = new Set<string>()
+    const expectedTodoModels = new Set([
+      'gpt-6.2-sol',
+      'gemini-4-hydrogen',
+      'mistral-large-4-0',
+      'mistral-small-4-0-26-03',
+      'deepseek-flash',
+      'claude-sonnet-5-5',
+      'llama-3.3-70b-versatile',
+      'meta-llama/llama-4-scout-17b-16e-instruct',
+      'qwen/qwen3.8-27b',
+      'openai/gpt-oss-120b',
+      'openai/gpt-oss-20b',
+    ])
+
     for (const model of modelPricing) {
       const placements = modelTierPlacements[model.modelId]
       expect(placements, `missing tier map for ${model.modelId}`).toBeDefined()
@@ -32,8 +47,21 @@ describe('model tiers', () => {
         expect(trimmedPath).not.toMatch(/\/pricing$/)
         expect(placement.checkedOn).toBe('2026-12-17')
         expect(placement.judgmentNote.length).toBeGreaterThan(0)
+
+        if (placement.sourceStatus === 'todo-verify' || /TODO:/i.test(placement.judgmentNote)) {
+          expect(placement.sourceStatus).toBe('todo-verify')
+          expect(placement.judgmentNote).toContain('TODO: verify source')
+          todoModels.add(model.modelId)
+        }
       }
     }
+
+    if (todoModels.size > 0) {
+      console.warn(
+        `[tiers.test] Flagged ${todoModels.size} models requiring direct tier source verification: ${[...todoModels].join(', ')}`,
+      )
+    }
+    expect(todoModels).toEqual(expectedTodoModels)
   })
 
   it('throws a clear error when a tier placement is missing', () => {
