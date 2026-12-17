@@ -111,6 +111,14 @@ describe('independent plain-arithmetic hand-check script vs engine', () => {
     if (!line) throw new Error('Expected one line')
     expect(line.currentCost).toBe(944)
     expect(line.finalCost).toBe(307.56)
+
+    // With includePhasingOut: true, deepseek-v4-pro ($71.775 list -> $43.21 final) is opt-in selectable.
+    const optedIn = calculateEngine([frontierInput], {
+      ...DEFAULT_ENGINE_CONFIG,
+      includePhasingOut: true,
+    })
+    expect(optedIn.lines[0]?.recommendedModelId).toBe('deepseek-v4-pro')
+    expect(optedIn.lines[0]?.finalCost).toBe(43.21)
   })
 
   it('matches the write-instead-of-input caching and non-stacking batch hand-check on gpt-6.2-sol', () => {
