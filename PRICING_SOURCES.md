@@ -1,8 +1,6 @@
 # Verified pricing sources
 
-All prices below are USD per 1 million tokens and were checked on 2026-12-17 against official provider documentation.
-
-Re-verified by the AI coding agent against official provider pages on 2026-12-17; **not independently verified by a human.** Remaining unverified model-specific caching fields are explicitly marked `TODO: verify`.
+All prices below are USD per 1 million tokens and were checked via search summaries on 2026-12-17 against official provider documentation URLs. **Checked via search summaries; page text not fetched; owner spot-check pending.** Remaining unverified pricing and model-specific caching fields are explicitly marked `TODO: verify`.
 
 ## Stacking and modeling notes
 
@@ -11,7 +9,7 @@ Re-verified by the AI coding agent against official provider pages on 2026-12-17
 - **Google Gemini:** Updated from legacy Gemini 2.5 Pro/Flash to current Gemini 4 Carbon and Gemini 4 Hydrogen, retaining Gemini 2.5 Flash-Lite as the smallest active tier. Gemini 4 uses implicit caching (95% read discount, no storage fee; 1.25× cache writes scheduled for 2027-01-12). Gemini 2.5 Flash-Lite supports implicit/explicit caching (90% read discount; $1.00/1M tokens/hour explicit storage). Batch API (50% off) does not stack with caching.
 - **Mistral:** Batch API provides a flat 50% discount across models and does not stack with caching. Prompt caching bills cached input at 10% of standard input with no separate write charge.
 - **DeepSeek:** DeepSeek publishes only 2 active models (`deepseek-v4-pro` and `deepseek-flash`) and no Batch API. Peak hours (`01:00–04:00` and `06:00–10:00 UTC` Mon–Fri, `35 / 168` hours = `~20.83%`) are 2× off-peak rates; the engine computes blended rates as `off-peak × (1 + peakShare)` (`$0.7975`/`$2.3925` for V4 Pro and `$0.18125`/`$0.725` for Flash under `peakShare = 35/168`). Cache misses pay standard input with no separate write surcharge.
-- **Groq (Hosted Llama):** Uses current active Groq Llama models (`llama-3.3-70b-versatile`, `meta-llama/llama-4-scout-17b-16e-instruct`, `llama-3.1-8b-instant`). Batch API provides 50% off and does not stack with caching. Prompt caching on Groq is explicitly documented for GPT-OSS models; Llama-specific cache discounts remain `TODO: verify`.
+- **Groq (Hosted Open-Weight):** Legacy Llama models (`llama-3.3-70b-versatile`, `meta-llama/llama-4-scout-17b-16e-instruct`, `llama-3.1-8b-instant`) are flagged `deprecated` on self-serve tiers and excluded from recommendations by default. Active replacements (`qwen/qwen3.8-27b`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`) are recorded with `TODO: verify` provisional search-summary prices and excluded from recommendations until directly verified. Batch API provides 50% off and does not stack with caching.
 
 ## OpenAI
 
@@ -89,7 +87,7 @@ Re-verified by the AI coding agent against official provider pages on 2026-12-17
 
 ## Verification status
 
-AI-agent verification complete for standard, batch, and documented caching fields across all 6 providers on 2026-12-17; Mistral Small/Ministral cache eligibility and Groq Llama cache eligibility remain `TODO: verify`, and human spot-checks remain open.
+Checked via search summaries; page text not fetched; owner spot-check pending. Mistral Small/Ministral cache eligibility, Groq Llama cache eligibility, and provisional Groq `gpt-oss` / `qwen3.8-27b` prices remain `TODO: verify`. See [`docs/owner-price-checklist.md`](docs/owner-price-checklist.md) for the 12 highest-impact checks.
 
 ## Model deprecation & lifecycle check (checked 2026-12-17)
 

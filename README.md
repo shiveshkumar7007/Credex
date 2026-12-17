@@ -61,7 +61,7 @@ Follow [`docs/deploy-checklist.md`](docs/deploy-checklist.md) and [`render.yaml`
 
 ## Current limits
 
-The deterministic cost engine, pricing/tier tables, and initial Neon Postgres schema/migration are implemented, while the workload form, results page, LLM intake route, report/lead persistence API endpoints, email capture, public report pages, and Open Graph image endpoint are not implemented yet. Pricing entries were re-verified against official provider documentation by the AI coding agent on 2026-12-17; the owner did not independently spot-check them, remaining unverified caching fields are marked `TODO: verify`, and prices may change. Note that `Credex` is currently a working placeholder matching the repository/company name until the owner chooses a product name.
+The deterministic cost engine, pricing/tier tables, and initial Neon Postgres schema/migration are implemented, while the workload form, results page, LLM intake route, report/lead persistence API endpoints, email capture, public report pages, and Open Graph image endpoint are not implemented yet. Pricing entries were checked via search summaries; page text not fetched; owner spot-check pending. Remaining unverified caching and provisional Groq open-weight fields are marked `TODO: verify`, and prices may change. Note that `Credex` is currently a working placeholder matching the repository/company name until the owner chooses a product name.
 
 ## Decisions
 
