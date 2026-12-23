@@ -52,13 +52,23 @@ describe('ResultsView', () => {
     expect(screen.getByText(/2026-12-23/i)).toBeInTheDocument()
   })
 
-  it('renders scenarios, forecast bands, and the decision-grade engineering report when workload is provided', async () => {
+  it('renders scenarios, forecast bands, FinOps workbench, Pareto chart, exports, and decision report when workload is provided', async () => {
     const line = makeLine({ name: 'Support chatbot', category: 'customer-support' })
     const result = calculateEngine([line], DEFAULT_ENGINE_CONFIG)
     render(<ResultsView result={result} workload={[line]} />)
 
     expect(await screen.findByRole('heading', { name: /Strategy scenarios/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Cost forecast/i })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /Advanced intelligence & FinOps workbench/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Pareto frontier scatter plot/i })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /Gateway overhead comparison/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Export CSV/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Export JSON/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Copy Markdown/i })).toBeInTheDocument()
     expect(screen.getByText(/Decision-grade engineering report/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Print \/ Save PDF/i })).toBeInTheDocument()
   })

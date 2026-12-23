@@ -243,6 +243,76 @@ export const EXAMPLE_WORKLOAD: readonly WorkloadLine[] = [
   },
 ]
 
+export const WORKLOAD_TEMPLATES: ReadonlyArray<{
+  id: string
+  label: string
+  lines: readonly WorkloadLine[]
+}> = [
+  {
+    id: 'code-agentic',
+    label: 'Template: Code & Agentic',
+    lines: [
+      {
+        provider: 'anthropic',
+        modelId: 'claude-opus-5-5',
+        requestsPerMonth: 15_000,
+        averageInputTokens: 8_000,
+        averageOutputTokens: 1_200,
+        taskType: 'code-generation',
+        qualityRequirement: 'must-stay-frontier',
+        repeatedPrefixShare: 0.7,
+        batchableShare: 0,
+        name: 'PR code review agent',
+        category: 'code-review',
+        requiresFunctionCalling: true,
+        requiresReasoning: true,
+        inferred: {
+          provider: false,
+          modelId: false,
+          requestsPerMonth: false,
+          averageInputTokens: false,
+          averageOutputTokens: false,
+          taskType: false,
+          qualityRequirement: false,
+          repeatedPrefixShare: false,
+          batchableShare: false,
+        },
+      },
+    ],
+  },
+  {
+    id: 'long-rag',
+    label: 'Template: Long-Context RAG',
+    lines: [
+      {
+        provider: 'anthropic',
+        modelId: 'claude-haiku-5-5',
+        requestsPerMonth: 25_000,
+        averageInputTokens: 90_000,
+        averageOutputTokens: 400,
+        taskType: 'rag-qa',
+        qualityRequirement: 'cheapest-that-works',
+        repeatedPrefixShare: 0.5,
+        batchableShare: 0.2,
+        name: 'Contract QA (near 100K cliff)',
+        category: 'rag',
+        requiredContextTokens: 100_000,
+        inferred: {
+          provider: false,
+          modelId: false,
+          requestsPerMonth: false,
+          averageInputTokens: false,
+          averageOutputTokens: false,
+          taskType: false,
+          qualityRequirement: false,
+          repeatedPrefixShare: false,
+          batchableShare: false,
+        },
+      },
+    ],
+  },
+]
+
 export function workloadLineToDraft(line: WorkloadLine): DraftWorkloadLine {
   return {
     id: nextLineId(),

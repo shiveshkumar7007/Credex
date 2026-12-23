@@ -15,6 +15,7 @@ import {
   QUALITY_REQUIREMENT_OPTIONS,
   TASK_TYPE_OPTIONS,
   WORKLOAD_CATEGORY_OPTIONS,
+  WORKLOAD_TEMPLATES,
   createDefaultDraftLine,
   getDefaultModelForProvider,
   getLifecycleBadgeLabel,
@@ -238,6 +239,23 @@ export default function WorkloadForm({ onCalculate, onReset, initialLines }: Wor
           <button type="button" onClick={handleLoadExample} className="tl-btn-secondary">
             Load example
           </button>
+          {WORKLOAD_TEMPLATES.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              onClick={() => {
+                const nextDrafts = tpl.lines.map(workloadLineToDraft)
+                setDrafts(nextDrafts)
+                setLineErrors({})
+                setFormError(null)
+                persistIfValid(nextDrafts, onlyCurrentProvider)
+                onCalculate({ lines: [...tpl.lines], onlyCurrentProvider })
+              }}
+              className="tl-btn-ghost border border-[var(--color-border)] bg-white"
+            >
+              {tpl.label}
+            </button>
+          ))}
           <button
             type="button"
             onClick={handleAddLine}

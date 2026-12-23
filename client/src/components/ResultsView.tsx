@@ -1,5 +1,11 @@
 import { Suspense, lazy, useState, type FormEvent } from 'react'
-import { DEFAULT_ENGINE_CONFIG, modelPricing } from '@credex/shared'
+import {
+  DEFAULT_ENGINE_CONFIG,
+  buildDecisionReport,
+  formatReportAsCsv,
+  formatReportAsMarkdown,
+  modelPricing,
+} from '@credex/shared'
 import type {
   EngineResult,
   EngineWarningCode,
@@ -20,6 +26,7 @@ import {
 
 const LeverChart = lazy(() => import('./LeverChart'))
 const DecisionSections = lazy(() => import('./DecisionSections'))
+const FinOpsWorkbench = lazy(() => import('./FinOpsWorkbench'))
 
 interface ResultsViewProps {
   result: EngineResult
@@ -67,6 +74,7 @@ export default function ResultsView({
   )
   const [shareError, setShareError] = useState<string | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [exportStatus, setExportStatus] = useState<string | null>(null)
   const [leadEmail, setLeadEmail] = useState('')
   const [leadCompany, setLeadCompany] = useState('')
   const [leadRole, setLeadRole] = useState('')
@@ -120,6 +128,58 @@ export default function ResultsView({
       setCopyState('copied')
     } catch {
       setCopyState('failed')
+    }
+  }
+
+  function triggerDownload(filename: string, content: string, mimeType: string): void {
+    const blob = new Blob([content], { type: mimeType })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }
+
+  function handleExportCsv(): void {
+    if (!workload || workload.length === 0) return
+    const decision = buildDecisionReport(workload, result, {
+      config: { ...DEFAULT_ENGINE_CONFIG, restrictToProviders },
+    })
+    triggerDownload(
+      'tokenledger-cost-report.csv',
+      formatReportAsCsv(workload, result, decision),
+      'text/csv;charset=utf-8',
+    )
+    setExportStatus('CSV downloaded.')
+  }
+
+  function handleExportJson(): void {
+    if (!workload || workload.length === 0) return
+    const decision = buildDecisionReport(workload, result, {
+      config: { ...DEFAULT_ENGINE_CONFIG, restrictToProviders },
+    })
+    triggerDownload(
+      'tokenledger-cost-report.json',
+      JSON.stringify({ workload, result, decisionReport: decision }, null, 2),
+      'application/json;charset=utf-8',
+    )
+    setExportStatus('JSON snapshot downloaded.')
+  }
+
+  async function handleCopyMarkdown(): Promise<void> {
+    if (!workload || workload.length === 0) return
+    const decision = buildDecisionReport(workload, result, {
+      config: { ...DEFAULT_ENGINE_CONFIG, restrictToProviders },
+    })
+    const markdown = formatReportAsMarkdown(workload, result, decision)
+    try {
+      await navigator.clipboard.writeText(markdown)
+      setExportStatus('Markdown summary copied.')
+    } catch {
+      setExportStatus('Copy failed — use JSON or CSV download.')
     }
   }
 
@@ -244,6 +304,23 @@ export default function ResultsView({
         </div>
 
         <div className="no-print flex flex-wrap items-center gap-2">
+          {workload && workload.length > 0 ? (
+            <>
+              <button type="button" onClick={handleExportCsv} className="tl-btn-secondary">
+                Export CSV
+              </button>
+              <button type="button" onClick={handleExportJson} className="tl-btn-secondary">
+                Export JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyMarkdown()}
+                className="tl-btn-secondary"
+              >
+                Copy Markdown
+              </button>
+            </>
+          ) : null}
           <button type="button" onClick={() => window.print()} className="tl-btn-secondary">
             Print / Save PDF
           </button>
@@ -255,6 +332,11 @@ export default function ResultsView({
           ) : null}
         </div>
       </div>
+      {exportStatus ? (
+        <p role="status" className="no-print text-xs font-medium text-[var(--color-lime-ink)]">
+          {exportStatus}
+        </p>
+      ) : null}
 
       {sharedReportId ? (
         <div className="flex items-center gap-2 rounded-lg border border-[var(--color-lime-strong)] bg-[var(--color-lime-pale)] px-4 py-2.5 text-xs text-[var(--color-text-primary)]">
@@ -595,10 +677,15 @@ export default function ResultsView({
         <Suspense
           fallback={
             <div className="tl-panel p-5 text-center text-xs text-[var(--color-text-secondary)]">
-              Loading scenarios, forecast, and engineering report...
+              Loading FinOps workbench, Pareto frontier, and engineering report...
             </div>
           }
         >
+          <FinOpsWorkbench
+            workload={workload}
+            result={result}
+            restrictToProviders={restrictToProviders}
+          />
           <DecisionSections
             workload={workload}
             result={result}
