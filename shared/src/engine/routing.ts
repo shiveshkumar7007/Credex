@@ -7,6 +7,7 @@ import {
   resolveActiveModelRates,
 } from './current-cost.js'
 import { modelPricing } from '../pricing.js'
+import { checkModelCapabilityCompatibility } from '../suitability.js'
 import { getModelTier } from '../tiers.js'
 import { workloadLineSchema, type WorkloadLine } from '../workload.js'
 
@@ -16,7 +17,12 @@ function evaluateCandidatePostBatchCost(
   config: EngineConfig,
 ): number {
   const pricing = getModelPricing(modelId)
-  const rates = resolveActiveModelRates(pricing, line.averageInputTokens, config)
+  const rates = resolveActiveModelRates(
+    pricing,
+    line.averageInputTokens,
+    config,
+    line.dataResidency,
+  )
   const listCost =
     line.requestsPerMonth * line.averageInputTokens * (rates.standard.inputPerMillion / 1_000_000) +
     line.requestsPerMonth * line.averageOutputTokens * (rates.standard.outputPerMillion / 1_000_000)
@@ -58,6 +64,9 @@ export function calculateRoutingLever(
         return false
       }
       if (!isModelEligibleForRecommendation(model, config)) {
+        return false
+      }
+      if (!checkModelCapabilityCompatibility(model, parsed).compatible) {
         return false
       }
       return getModelTier(model.modelId, parsed.taskType).tier === 'small'

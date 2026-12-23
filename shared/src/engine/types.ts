@@ -23,6 +23,11 @@ export interface ModelOption {
   estimatedFinalCost: number
   tier: 'frontier' | 'mid' | 'small'
   tradeOff: string
+  creator?: string | undefined
+  hostingProvider?: string | undefined
+  latencyClass?: 'ultra-low' | 'low' | 'medium' | 'high' | null | undefined
+  contextWindowTokens?: number | null | undefined
+  paretoOptimal?: boolean | undefined
 }
 
 export interface EngineLineResult {
@@ -37,6 +42,10 @@ export interface EngineLineResult {
   reason: string
   warnings: EngineWarning[]
   topOptions: ModelOption[]
+  costPerRequest?: number | undefined
+  costPerThousandRequests?: number | undefined
+  confidence?: 'low' | 'medium' | 'high' | undefined
+  missingInputs?: string[] | undefined
 }
 
 export interface EngineResult {

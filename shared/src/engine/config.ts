@@ -1,4 +1,4 @@
-import type { Provider, TaskType } from '../workload.js'
+import type { OptimizationPriority, Provider, TaskType } from '../workload.js'
 
 export interface EngineConfig {
   /**
@@ -45,6 +45,17 @@ export interface EngineConfig {
    * `scheduledChanges` in pricing.ts. Defaults to the current UTC date.
    */
   asOfDate?: string
+  /**
+   * Allow unverified / search-summary-only models (`pricingVerified: false`)
+   * in exploratory comparisons. Defaults to false so recommendations only
+   * draw from verified catalog entries.
+   */
+  includeUnverified?: boolean
+  /**
+   * Recommendation ranking priority (defaults to `lowest-cost` to preserve
+   * baseline cost-minimization order; scenarios pass other priorities).
+   */
+  optimizationPriority?: OptimizationPriority
 }
 
 export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
@@ -62,4 +73,6 @@ export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
   peakShare: 35 / 168,
   cacheStorageHoursPerMonth: 720,
   includePhasingOut: false,
+  includeUnverified: false,
+  optimizationPriority: 'lowest-cost',
 }

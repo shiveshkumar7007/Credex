@@ -22,6 +22,11 @@ export const modelOptionSchema = z
     estimatedFinalCost: z.number().min(0),
     tier: qualityTierSchema,
     tradeOff: z.string().trim().min(1).max(256),
+    creator: z.string().trim().min(1).max(64).optional(),
+    hostingProvider: z.string().trim().min(1).max(64).optional(),
+    latencyClass: z.enum(['ultra-low', 'low', 'medium', 'high']).nullable().optional(),
+    contextWindowTokens: z.number().int().min(0).nullable().optional(),
+    paretoOptimal: z.boolean().optional(),
   })
   .strict()
 
@@ -52,6 +57,10 @@ export const engineLineResultSchema = z
     reason: z.string().trim().min(1).max(512),
     warnings: z.array(engineWarningSchema),
     topOptions: z.array(modelOptionSchema).max(3),
+    costPerRequest: z.number().min(0).optional(),
+    costPerThousandRequests: z.number().min(0).optional(),
+    confidence: z.enum(['low', 'medium', 'high']).optional(),
+    missingInputs: z.array(z.string().trim().min(1).max(512)).optional(),
   })
   .strict()
 
@@ -140,7 +149,7 @@ export const rateLimitRecordSchema = z
 export const createReportRequestSchema = z
   .object({
     workload: workloadLinesSchema,
-    restrictToProviders: z.array(providerSchema).max(6).default([]),
+    restrictToProviders: z.array(providerSchema).max(10).default([]),
   })
   .strict()
 

@@ -8,7 +8,12 @@ import {
 } from './current-cost.js'
 import { calculateRoutingLever } from './routing.js'
 import type { EngineWarning } from './types.js'
-import { modelPricing, type ModelLifecycleStatus } from '../pricing.js'
+import { modelPricing, type LatencyClass, type ModelLifecycleStatus } from '../pricing.js'
+import {
+  buildCandidateComparisonSort,
+  checkModelCapabilityCompatibility,
+  computeParetoFrontierIds,
+} from '../suitability.js'
 import { getModelTier, isTierAcceptable, type QualityTier } from '../tiers.js'
 import { workloadLineSchema, type WorkloadLine } from '../workload.js'
 
@@ -25,7 +30,12 @@ export function costForModel(
 ): number {
   const parsed = workloadLineSchema.parse(line)
   const model = getModelPricing(modelId)
-  const rates = resolveActiveModelRates(model, parsed.averageInputTokens, config)
+  const rates = resolveActiveModelRates(
+    model,
+    parsed.averageInputTokens,
+    config,
+    parsed.dataResidency,
+  )
 
   const inputCost =
     parsed.requestsPerMonth *
@@ -65,8 +75,17 @@ export function evaluateCandidateAfterCachingAndBatch(
 export interface RankedCandidate {
   modelId: string
   displayName: string
+  creator: string
+  hostingProvider: string
   lifecycleStatus: ModelLifecycleStatus
   tier: QualityTier
+  latencyClass: LatencyClass | null
+  operationalComplexity: 'low' | 'medium' | 'high'
+  contextWindowTokens: number | null
+  residencyMatch: boolean
+  paretoOptimal: boolean
+  capabilityUnknowns: string[]
+  pricingVerified: boolean
   listCost: number
   costAfterCaching: number
   costAfterBatch: number
@@ -120,57 +139,86 @@ export function rankAcceptableCandidates(
     ) {
       return false
     }
+    const compat = checkModelCapabilityCompatibility(model, parsed)
+    if (!compat.compatible && !(includeCurrentFallback && model.modelId === parsed.modelId)) {
+      return false
+    }
     const tier = getModelTier(model.modelId, parsed.taskType).tier
     return isTierAcceptable(tier, parsed.qualityRequirement, parsed.taskType)
   })
 
-  return acceptableModels
-    .map((model) => {
-      const evaluated = evaluateCandidateFullPipeline(parsed, model.modelId, config)
-      const tier = getModelTier(model.modelId, parsed.taskType).tier
-      return {
-        modelId: model.modelId,
-        displayName: model.displayName,
-        lifecycleStatus: model.lifecycleStatus,
-        tier,
-        listCost: evaluated.listCost,
-        costAfterCaching: evaluated.costAfterCaching,
-        costAfterBatch: evaluated.costAfterBatch,
-        costAfterRouting: evaluated.costAfterRouting,
-        finalCost: evaluated.finalCost,
-        tradeOff:
-          tier === 'frontier'
-            ? 'Highest quality margin, usually highest cost.'
-            : tier === 'mid'
-              ? 'Balanced quality and cost; may need an evaluation.'
-              : 'Lowest cost; validate difficult or agentic requests.',
-      }
-    })
-    .sort((left, right) => {
-      const costDiff = left.finalCost - right.finalCost
-      if (Math.abs(costDiff) > 1e-12) {
-        return costDiff
-      }
-      if (left.lifecycleStatus !== 'deprecated' && right.lifecycleStatus === 'deprecated') {
-        return -1
-      }
-      if (right.lifecycleStatus !== 'deprecated' && left.lifecycleStatus === 'deprecated') {
-        return 1
-      }
-      // Tie-break 1: prefer the current model.
-      if (left.modelId === parsed.modelId && right.modelId !== parsed.modelId) {
-        return -1
-      }
-      if (right.modelId === parsed.modelId && left.modelId !== parsed.modelId) {
-        return 1
-      }
-      // Tie-break 2: prefer the higher quality tier.
-      const tierDiff = TIER_RANK[right.tier] - TIER_RANK[left.tier]
-      if (tierDiff !== 0) {
-        return tierDiff
-      }
-      return left.modelId.localeCompare(right.modelId)
-    })
+  const priority = config.optimizationPriority ?? 'lowest-cost'
+  const prioritySort = buildCandidateComparisonSort(priority)
+
+  const candidates = acceptableModels.map((model) => {
+    const evaluated = evaluateCandidateFullPipeline(parsed, model.modelId, config)
+    const tier = getModelTier(model.modelId, parsed.taskType).tier
+    const compat = checkModelCapabilityCompatibility(model, parsed)
+    const caps = model.catalog?.capabilities
+    const residencyMatch =
+      !parsed.dataResidency ||
+      parsed.dataResidency === 'any' ||
+      Boolean(caps?.dataResidency.includes(parsed.dataResidency))
+
+    return {
+      modelId: model.modelId,
+      displayName: model.displayName,
+      creator: model.catalog?.creator ?? model.provider,
+      hostingProvider: model.catalog?.hostingProvider ?? model.provider,
+      lifecycleStatus: model.lifecycleStatus,
+      tier,
+      latencyClass: caps?.latencyClass ?? null,
+      operationalComplexity: caps?.operationalComplexity ?? 'medium',
+      contextWindowTokens: model.catalog?.contextWindowTokens ?? null,
+      residencyMatch,
+      paretoOptimal: false,
+      capabilityUnknowns: compat.unknowns,
+      pricingVerified: model.pricingVerified !== false,
+      listCost: evaluated.listCost,
+      costAfterCaching: evaluated.costAfterCaching,
+      costAfterBatch: evaluated.costAfterBatch,
+      costAfterRouting: evaluated.costAfterRouting,
+      finalCost: evaluated.finalCost,
+      tradeOff:
+        tier === 'frontier'
+          ? 'Highest quality margin, usually highest cost.'
+          : tier === 'mid'
+            ? 'Balanced quality and cost; may need an evaluation.'
+            : 'Lowest cost; validate difficult or agentic requests.',
+    }
+  })
+
+  const paretoIds = computeParetoFrontierIds(candidates)
+  const annotated = candidates.map((candidate) => ({
+    ...candidate,
+    paretoOptimal: paretoIds.has(candidate.modelId),
+  }))
+
+  return annotated.sort((left, right) => {
+    const priorityDiff = prioritySort(left, right)
+    if (priorityDiff !== 0) {
+      return priorityDiff
+    }
+    if (left.lifecycleStatus !== 'deprecated' && right.lifecycleStatus === 'deprecated') {
+      return -1
+    }
+    if (right.lifecycleStatus !== 'deprecated' && left.lifecycleStatus === 'deprecated') {
+      return 1
+    }
+    // Tie-break 1: prefer the current model.
+    if (left.modelId === parsed.modelId && right.modelId !== parsed.modelId) {
+      return -1
+    }
+    if (right.modelId === parsed.modelId && left.modelId !== parsed.modelId) {
+      return 1
+    }
+    // Tie-break 2: prefer the higher quality tier.
+    const tierDiff = TIER_RANK[right.tier] - TIER_RANK[left.tier]
+    if (tierDiff !== 0) {
+      return tierDiff
+    }
+    return left.modelId.localeCompare(right.modelId)
+  })
 }
 
 export function downgradeLine(

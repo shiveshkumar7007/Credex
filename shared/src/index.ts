@@ -8,17 +8,92 @@ export {
   workloadLineSchema,
 } from './workload.js'
 export type { ModelId, Provider, QualityRequirement, TaskType, WorkloadLine } from './workload.js'
-export { modelPricing } from './pricing.js'
+export {
+  baseModelPricing,
+  createPricingSnapshot,
+  getDeploymentsForModelFamily,
+  getPricingEvidenceRecords,
+  modelPricing,
+  PRICING_CATALOG_VERSION,
+} from './pricing.js'
 export type {
   BatchPrice,
+  DeploymentType,
+  LatencyClass,
   LongContextPrice,
+  ModelCapabilities,
+  ModelCatalogMetadata,
+  ModelCreator,
   ModelLifecycleStatus,
+  ModelModality,
   ModelPricing,
   PriceSource,
   PricedProvider,
+  PricingEvidenceRecord,
+  PricingSnapshot,
+  PricingVerificationStatus,
   PromptCachePrice,
+  RegionalMultiplier,
+  ScheduledPriceChange,
+  ServiceTierRates,
   TokenPrice,
 } from './pricing.js'
+export { diffPricingCatalog, proposedPriceEntrySchema } from './pricing-workflow.js'
+export type {
+  PricingDiffItem,
+  PricingDiffKind,
+  PricingRefreshProposal,
+  ProposedPriceEntry,
+} from './pricing-workflow.js'
+export {
+  benchmarkEvidenceRegistry,
+  buildCandidateComparisonSort,
+  checkModelCapabilityCompatibility,
+  computeParetoFrontierIds,
+  getBenchmarkEvidenceForModel,
+  getMissingWorkloadInputs,
+  LATENCY_CLASS_MS_UPPER_BOUND,
+  LATENCY_CLASS_RANK,
+} from './suitability.js'
+export type {
+  BenchmarkEvidenceRecord,
+  CompatibilityCheckResult,
+  EvidenceSourceKind,
+  ParetoComparable,
+} from './suitability.js'
+export { buildCostForecast } from './engine/forecast.js'
+export type { CostForecastResult, ForecastHorizonPoint } from './engine/forecast.js'
+export { simulateCostScenarios } from './engine/scenarios.js'
+export type { ScenarioId, ScenarioLineOutcome, StrategyScenario } from './engine/scenarios.js'
+export { evalRunRequestSchema, evalSampleSchema, runSampleEvaluation } from './engine/evaluation.js'
+export type {
+  EvalRunRequest,
+  EvalRunResult,
+  EvalSample,
+  EvalSampleResult,
+  SampleEvaluationClient,
+} from './engine/evaluation.js'
+export { buildDecisionReport } from './decision-report.js'
+export type {
+  DecisionOptimizationItem,
+  DecisionReport,
+  DecisionRoadmapItem,
+} from './decision-report.js'
+export {
+  dataResidencyRequirementSchema,
+  optimizationPrioritySchema,
+  reliabilityTierSchema,
+  tokenDistributionSchema,
+  WORKLOAD_CATEGORY_TO_TASK_TYPE,
+  workloadCategorySchema,
+} from './workload.js'
+export type {
+  DataResidencyRequirement,
+  OptimizationPriority,
+  ReliabilityTier,
+  TokenDistribution,
+  WorkloadCategory,
+} from './workload.js'
 export { getModelTier, isTierAcceptable, modelTierPlacements } from './tiers.js'
 export type { ModelTierPlacement, QualityTier, TaskTierMap } from './tiers.js'
 export {

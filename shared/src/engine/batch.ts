@@ -27,10 +27,17 @@ export function calculateBatchLever(
   }
 
   const model = getModelPricing(modelId)
-  const rates = resolveActiveModelRates(model, parsed.averageInputTokens, config)
+  const rates = resolveActiveModelRates(
+    model,
+    parsed.averageInputTokens,
+    config,
+    parsed.dataResidency,
+  )
   if (!rates.batch) {
     return { costAfterBatch: costAfterCaching, savings: 0 }
   }
+
+  const effectiveHitRate = parsed.cacheHitRateOverride ?? config.cacheHitRate
 
   const batchRequests = parsed.requestsPerMonth * parsed.batchableShare
   const nonRepeatedInputTokens =
@@ -54,7 +61,7 @@ export function calculateBatchLever(
     if (cache && cache.readPerMillion !== null) {
       const missRate = cache.writePerMillion ?? standardPerMillion
       const candidateRepeatedPerMillion =
-        config.cacheHitRate * cache.readPerMillion + (1 - config.cacheHitRate) * missRate
+        effectiveHitRate * cache.readPerMillion + (1 - effectiveHitRate) * missRate
       const totalRepeatedTokens =
         parsed.requestsPerMonth * parsed.averageInputTokens * parsed.repeatedPrefixShare
       const normalTotalRepeatedCost = totalRepeatedTokens * (standardPerMillion / 1_000_000)

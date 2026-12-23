@@ -1,6 +1,7 @@
 import { calculateBatchLever } from './batch.js'
 import { calculateCachingLever } from './caching.js'
 import { DEFAULT_ENGINE_CONFIG, type EngineConfig } from './config.js'
+import { getMissingWorkloadInputs } from '../suitability.js'
 import {
   assertProviderMatchesModel,
   getModelPricing,
@@ -30,6 +31,10 @@ interface UnroundedLineCalculation {
   reason: string
   warnings: EngineWarning[]
   topOptions: Array<Omit<ModelOption, 'estimatedFinalCost'> & { unroundedFinalCost: number }>
+  costPerRequest: number
+  costPerThousandRequests: number
+  confidence: 'low' | 'medium' | 'high'
+  missingInputs: string[]
 }
 
 /**
@@ -60,7 +65,8 @@ export function calculateEngine(
   const parsedLines = workloadLinesSchema.parse(lines)
   const unroundedLines = parsedLines.map((line) => calculateEngineLineUnrounded(line, config))
 
-  const lineResults: EngineLineResult[] = unroundedLines.map((line) => {
+  const lineResults: EngineLineResult[] = unroundedLines.map((line, index) => {
+    const inputLine = parsedLines[index]
     const displayCurrent = roundCents(line.currentCost)
     const displayFinal = roundCents(line.finalCost)
     const displaySavings = roundCents(Math.max(0, displayCurrent - displayFinal))
@@ -84,12 +90,29 @@ export function calculateEngine(
       savings: reconciledLevers,
       reason: line.reason,
       warnings: line.warnings,
+      costPerRequest:
+        inputLine && inputLine.requestsPerMonth > 0
+          ? Number((line.finalCost / inputLine.requestsPerMonth).toFixed(6))
+          : 0,
+      costPerThousandRequests:
+        inputLine && inputLine.requestsPerMonth > 0
+          ? Number(((line.finalCost / inputLine.requestsPerMonth) * 1000).toFixed(4))
+          : 0,
+      confidence: line.confidence,
+      missingInputs: line.missingInputs,
       topOptions: line.topOptions.map((option) => ({
         modelId: option.modelId,
         displayName: option.displayName,
         estimatedFinalCost: roundCents(option.unroundedFinalCost),
         tier: option.tier,
         tradeOff: option.tradeOff,
+        ...(option.creator ? { creator: option.creator } : {}),
+        ...(option.hostingProvider ? { hostingProvider: option.hostingProvider } : {}),
+        ...(option.latencyClass !== undefined ? { latencyClass: option.latencyClass } : {}),
+        ...(option.contextWindowTokens !== undefined
+          ? { contextWindowTokens: option.contextWindowTokens }
+          : {}),
+        ...(option.paretoOptimal !== undefined ? { paretoOptimal: option.paretoOptimal } : {}),
       })),
     }
   })
@@ -160,6 +183,10 @@ export function calculateEngineLineUnrounded(
       reason: 'Zero requests means this workload has no model cost or savings.',
       warnings: [],
       topOptions: [],
+      costPerRequest: 0,
+      costPerThousandRequests: 0,
+      confidence: 'high',
+      missingInputs: [],
     }
   }
 
@@ -243,6 +270,15 @@ export function calculateEngineLineUnrounded(
   }
 
   const topOptions = getTopOptionsUnrounded(line, config)
+  const missingInputs = getMissingWorkloadInputs(line)
+  const confidence: 'low' | 'medium' | 'high' =
+    recommendedPricing.pricingVerified === false ||
+    Object.values(line.inferred).filter(Boolean).length >= 3 ||
+    missingInputs.length >= 4
+      ? 'low'
+      : Object.values(line.inferred).some(Boolean) || missingInputs.length >= 2
+        ? 'medium'
+        : 'high'
 
   const reason = downgrade.currentBelowRequirement
     ? `Kept ${currentPricing.displayName} with $0 downgrade savings because it is below the ${line.qualityRequirement} tier.`
@@ -265,6 +301,11 @@ export function calculateEngineLineUnrounded(
     reason,
     warnings,
     topOptions,
+    costPerRequest: line.requestsPerMonth > 0 ? state5 / line.requestsPerMonth : 0,
+    costPerThousandRequests:
+      line.requestsPerMonth > 0 ? (state5 / line.requestsPerMonth) * 1000 : 0,
+    confidence,
+    missingInputs,
   }
 }
 
@@ -277,6 +318,11 @@ function getTopOptionsUnrounded(line: WorkloadLine, config: EngineConfig) {
       unroundedFinalCost: candidate.finalCost,
       tier: candidate.tier,
       tradeOff: candidate.tradeOff,
+      creator: candidate.creator,
+      hostingProvider: candidate.hostingProvider,
+      latencyClass: candidate.latencyClass,
+      contextWindowTokens: candidate.contextWindowTokens,
+      paretoOptimal: candidate.paretoOptimal,
     }))
 }
 

@@ -27,15 +27,21 @@ export function calculateCachingLever(
   }
 
   const model = getModelPricing(modelId)
-  const rates = resolveActiveModelRates(model, parsed.averageInputTokens, config)
+  const rates = resolveActiveModelRates(
+    model,
+    parsed.averageInputTokens,
+    config,
+    parsed.dataResidency,
+  )
   const cache = rates.promptCache
   if (!cache || cache.readPerMillion === null) {
     return { costAfterCaching: costBeforeCaching, savings: 0 }
   }
 
+  const effectiveHitRate = parsed.cacheHitRateOverride ?? config.cacheHitRate
   const cachedTokens =
     parsed.requestsPerMonth * parsed.averageInputTokens * parsed.repeatedPrefixShare
-  const cacheHitTokens = cachedTokens * config.cacheHitRate
+  const cacheHitTokens = cachedTokens * effectiveHitRate
   const cacheMissTokens = cachedTokens - cacheHitTokens
 
   const normalRepeatedInputCost = cachedTokens * (rates.standard.inputPerMillion / 1_000_000)

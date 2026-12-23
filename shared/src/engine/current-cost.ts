@@ -68,7 +68,14 @@ export function isModelEligibleForRecommendation(
   model: ModelPricing,
   config: EngineConfig = DEFAULT_ENGINE_CONFIG,
 ): boolean {
-  if (model.pricingVerified === false) {
+  const effectiveDate = config.asOfDate ?? new Date().toISOString().slice(0, 10)
+  if (model.effectiveFrom && model.effectiveFrom > effectiveDate) {
+    return false
+  }
+  if (model.effectiveUntil && model.effectiveUntil < effectiveDate) {
+    return false
+  }
+  if (model.pricingVerified === false && !config.includeUnverified) {
     return false
   }
   if (model.lifecycleStatus === 'deprecated') {
@@ -146,10 +153,52 @@ function applyScheduledChanges(
   return promptCache === rates.promptCache ? rates : { ...rates, promptCache }
 }
 
+function applyRegionalMultiplier(
+  rates: ActiveModelRates,
+  pricing: ModelPricing,
+  dataResidency?: WorkloadLine['dataResidency'],
+): ActiveModelRates {
+  if (!dataResidency || dataResidency === 'any' || !pricing.catalog?.regionalMultipliers) {
+    return rates
+  }
+  const match = pricing.catalog.regionalMultipliers.find((item) => item.region === dataResidency)
+  if (!match || match.multiplier === 1) {
+    return rates
+  }
+  const m = match.multiplier
+  return {
+    ...rates,
+    standard: {
+      ...rates.standard,
+      inputPerMillion: rates.standard.inputPerMillion * m,
+      outputPerMillion: rates.standard.outputPerMillion * m,
+    },
+    promptCache: rates.promptCache
+      ? {
+          ...rates.promptCache,
+          readPerMillion:
+            rates.promptCache.readPerMillion === null ? null : rates.promptCache.readPerMillion * m,
+          writePerMillion:
+            rates.promptCache.writePerMillion === null
+              ? null
+              : rates.promptCache.writePerMillion * m,
+        }
+      : undefined,
+    batch: rates.batch
+      ? {
+          ...rates.batch,
+          inputPerMillion: rates.batch.inputPerMillion * m,
+          outputPerMillion: rates.batch.outputPerMillion * m,
+        }
+      : undefined,
+  }
+}
+
 export function resolveActiveModelRates(
   pricing: ModelPricing,
   averageInputTokens: number,
   config: EngineConfig = DEFAULT_ENGINE_CONFIG,
+  dataResidency?: WorkloadLine['dataResidency'],
 ): ActiveModelRates {
   const longContext = pricing.longContext
   const baseRates: ActiveModelRates =
@@ -169,7 +218,9 @@ export function resolveActiveModelRates(
           promptThresholdTokens: undefined,
         }
 
-  return applyPeakBlend(applyScheduledChanges(baseRates, pricing, config), pricing, config)
+  const withSchedule = applyScheduledChanges(baseRates, pricing, config)
+  const withPeak = applyPeakBlend(withSchedule, pricing, config)
+  return applyRegionalMultiplier(withPeak, pricing, dataResidency)
 }
 
 export function calculateCurrentCost(
@@ -179,7 +230,12 @@ export function calculateCurrentCost(
   assertProviderMatchesModel(line)
   const parsedLine = workloadLineSchema.parse(line)
   const pricing = getModelPricing(parsedLine.modelId)
-  const rates = resolveActiveModelRates(pricing, parsedLine.averageInputTokens, config)
+  const rates = resolveActiveModelRates(
+    pricing,
+    parsedLine.averageInputTokens,
+    config,
+    parsedLine.dataResidency,
+  )
 
   const inputCost =
     parsedLine.requestsPerMonth *
