@@ -1,12 +1,23 @@
 import { Suspense, lazy, useState, type FormEvent } from 'react'
 import { DEFAULT_ENGINE_CONFIG, modelPricing } from '@credex/shared'
-import type { EngineResult, EngineWarningCode } from '@credex/shared'
+import type {
+  EngineResult,
+  EngineWarningCode,
+  Provider,
+  SpendBand,
+  WorkloadLine,
+} from '@credex/shared'
+import { saveShareableReport, submitReportLead } from '../lib/api'
 
 const LeverChart = lazy(() => import('./LeverChart'))
 
 interface ResultsViewProps {
   result: EngineResult
-  onlyCurrentProvider?: boolean
+  onlyCurrentProvider?: boolean | undefined
+  workload?: WorkloadLine[] | undefined
+  restrictToProviders?: Provider[] | undefined
+  sharedReportId?: string | null | undefined
+  onRunYourOwn?: (() => void) | undefined
 }
 
 const CURRENCY = new Intl.NumberFormat('en-US', {
@@ -27,9 +38,31 @@ function getWarningTone(code: EngineWarningCode): string {
   return 'border-slate-700 bg-slate-900 text-slate-200'
 }
 
-export default function ResultsView({ result, onlyCurrentProvider = false }: ResultsViewProps) {
+export default function ResultsView({
+  result,
+  onlyCurrentProvider = false,
+  workload,
+  restrictToProviders = [],
+  sharedReportId = null,
+  onRunYourOwn,
+}: ResultsViewProps) {
   const [priceAlertEmail, setPriceAlertEmail] = useState('')
   const [priceAlertSaved, setPriceAlertSaved] = useState(false)
+  const [savingShare, setSavingShare] = useState(false)
+  const [shareInfo, setShareInfo] = useState<{ id: string; sharePath: string } | null>(
+    sharedReportId ? { id: sharedReportId, sharePath: `/r/${sharedReportId}` } : null,
+  )
+  const [shareError, setShareError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [leadEmail, setLeadEmail] = useState('')
+  const [leadCompany, setLeadCompany] = useState('')
+  const [leadRole, setLeadRole] = useState('')
+  const [leadSpendBand, setLeadSpendBand] = useState<SpendBand | ''>('')
+  const [leadSubmitting, setLeadSubmitting] = useState(false)
+  const [leadFeedback, setLeadFeedback] = useState<{
+    tone: 'ok' | 'error'
+    message: string
+  } | null>(null)
 
   const latestCheckedDate = modelPricing.reduce(
     (latest, model) =>
@@ -43,6 +76,89 @@ export default function ResultsView({ result, onlyCurrentProvider = false }: Res
     setPriceAlertSaved(true)
   }
 
+  async function ensureSavedReportId(): Promise<string | null> {
+    if (shareInfo?.id) return shareInfo.id
+    if (!workload || workload.length === 0) return null
+    setSavingShare(true)
+    setShareError(null)
+    const saved = await saveShareableReport({
+      workload,
+      restrictToProviders,
+    })
+    setSavingShare(false)
+    if (!saved.ok) {
+      setShareError(saved.error)
+      return null
+    }
+    setShareInfo({ id: saved.data.id, sharePath: saved.data.sharePath })
+    return saved.data.id
+  }
+
+  async function handleSaveShare(): Promise<void> {
+    await ensureSavedReportId()
+  }
+
+  async function handleCopyShareUrl(): Promise<void> {
+    if (!shareInfo) return
+    const absoluteUrl = `${window.location.origin}${shareInfo.sharePath}`
+    try {
+      await navigator.clipboard.writeText(absoluteUrl)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  async function handleLeadSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    const trimmedEmail = leadEmail.trim()
+    if (!trimmedEmail) {
+      setLeadFeedback({ tone: 'error', message: 'Enter an email address first.' })
+      return
+    }
+    setLeadSubmitting(true)
+    setLeadFeedback(null)
+
+    const reportId = await ensureSavedReportId()
+    if (!reportId) {
+      setLeadSubmitting(false)
+      setLeadFeedback({
+        tone: 'error',
+        message: 'Save the report before sending it by email.',
+      })
+      return
+    }
+
+    const res = await submitReportLead({
+      email: trimmedEmail,
+      company: leadCompany.trim() || null,
+      role: leadRole.trim() || null,
+      spendBand: leadSpendBand || null,
+      reportId,
+    })
+    setLeadSubmitting(false)
+
+    if (!res.ok) {
+      setLeadFeedback({ tone: 'error', message: res.error })
+      return
+    }
+
+    if (res.data.emailStatus === 'sent') {
+      setLeadFeedback({ tone: 'ok', message: 'Saved and emailed your shareable report link.' })
+    } else if (res.data.emailStatus === 'disabled') {
+      setLeadFeedback({
+        tone: 'ok',
+        message:
+          'Request saved with your report. Email sending is disabled on this server (RESEND_API_KEY not configured).',
+      })
+    } else {
+      setLeadFeedback({
+        tone: 'ok',
+        message: 'Request saved, but email delivery failed. You can copy the share link above.',
+      })
+    }
+  }
+
   return (
     <section
       aria-labelledby="results-heading"
@@ -52,12 +168,32 @@ export default function ResultsView({ result, onlyCurrentProvider = false }: Res
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="results-heading" className="text-2xl font-semibold text-slate-100">
-          Estimated savings report
+          {sharedReportId ? 'Shared savings report' : 'Estimated savings report'}
         </h2>
-        <span className="text-xs text-slate-400">
-          {onlyCurrentProvider ? 'Restricted to current provider(s)' : 'Evaluating all 6 providers'}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs text-slate-400">
+            {onlyCurrentProvider
+              ? 'Restricted to current provider(s)'
+              : 'Evaluating all 6 providers'}
+          </span>
+          {sharedReportId && onRunYourOwn ? (
+            <button
+              type="button"
+              onClick={onRunYourOwn}
+              className="rounded-lg bg-cyan-300 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200"
+            >
+              Run your own workload
+            </button>
+          ) : null}
+        </div>
       </div>
+
+      {sharedReportId ? (
+        <div className="rounded-2xl border border-cyan-500/40 bg-cyan-950/30 px-4 py-3 text-xs text-cyan-100">
+          Viewing public report <code>{sharedReportId}</code>. Only anonymized workload estimates
+          are shown — email addresses and lead details are never exposed on shared URLs.
+        </div>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
@@ -277,6 +413,138 @@ export default function ResultsView({ result, onlyCurrentProvider = false }: Res
           </article>
         ))}
       </div>
+
+      {!sharedReportId && workload && workload.length > 0 ? (
+        <section
+          aria-labelledby="share-email-heading"
+          className="grid gap-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-5 lg:grid-cols-2"
+        >
+          <div className="space-y-3">
+            <h3 id="share-email-heading" className="text-base font-semibold text-slate-100">
+              Save &amp; share this report
+            </h3>
+            <p className="text-xs text-slate-300">
+              Saves a sanitized snapshot to Postgres (recomputed server-side) with an unguessable
+              URL and dynamic Open Graph preview card.
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => void handleSaveShare()}
+                disabled={savingShare}
+                className="rounded-lg bg-cyan-300 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200"
+              >
+                {savingShare ? 'Saving...' : shareInfo ? 'Report saved' : 'Generate shareable link'}
+              </button>
+              {shareInfo ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyShareUrl()}
+                    className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-100 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  >
+                    {copied ? 'Copied!' : 'Copy link'}
+                  </button>
+                  <a
+                    href={shareInfo.sharePath}
+                    className="text-xs font-medium text-cyan-300 underline underline-offset-2 hover:text-cyan-200"
+                  >
+                    Open {shareInfo.sharePath}
+                  </a>
+                </>
+              ) : null}
+            </div>
+            {shareError ? (
+              <p role="alert" className="text-xs text-rose-300">
+                {shareError}
+              </p>
+            ) : null}
+          </div>
+
+          <form onSubmit={(event) => void handleLeadSubmit(event)} className="space-y-3" noValidate>
+            <h3 className="text-base font-semibold text-slate-100">Email me this report</h3>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label htmlFor="lead-email" className="block text-xs font-medium text-slate-200">
+                  Work email
+                </label>
+                <input
+                  id="lead-email"
+                  type="email"
+                  required
+                  value={leadEmail}
+                  onChange={(event) => setLeadEmail(event.target.value)}
+                  placeholder="you@company.com"
+                  className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                />
+              </div>
+              <div>
+                <label htmlFor="lead-company" className="block text-xs font-medium text-slate-300">
+                  Company (optional)
+                </label>
+                <input
+                  id="lead-company"
+                  type="text"
+                  value={leadCompany}
+                  onChange={(event) => setLeadCompany(event.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="lead-spend-band"
+                  className="block text-xs font-medium text-slate-300"
+                >
+                  Monthly LLM spend (optional)
+                </label>
+                <select
+                  id="lead-spend-band"
+                  value={leadSpendBand}
+                  onChange={(event) => setLeadSpendBand(event.target.value as SpendBand | '')}
+                  className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  <option value="">Select band</option>
+                  <option value="under-1k">Under $1k</option>
+                  <option value="1k-5k">$1k – $5k</option>
+                  <option value="5k-25k">$5k – $25k</option>
+                  <option value="25k-100k">$25k – $100k</option>
+                  <option value="over-100k">Over $100k</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="lead-role" className="block text-xs font-medium text-slate-300">
+                  Role (optional)
+                </label>
+                <input
+                  id="lead-role"
+                  type="text"
+                  value={leadRole}
+                  onChange={(event) => setLeadRole(event.target.value)}
+                  placeholder="CTO, Staff Engineer, etc."
+                  className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={leadSubmitting}
+              className="rounded-lg border border-cyan-400/50 bg-cyan-950/60 px-4 py-2 text-sm font-medium text-cyan-200 hover:bg-cyan-900/70 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+            >
+              {leadSubmitting ? 'Sending...' : 'Save & email report'}
+            </button>
+            {leadFeedback ? (
+              <p
+                role={leadFeedback.tone === 'error' ? 'alert' : 'status'}
+                className={`text-xs ${
+                  leadFeedback.tone === 'error' ? 'text-rose-300' : 'text-emerald-300'
+                }`}
+              >
+                {leadFeedback.message}
+              </p>
+            ) : null}
+          </form>
+        </section>
+      ) : null}
 
       <section
         aria-labelledby="assumptions-heading"

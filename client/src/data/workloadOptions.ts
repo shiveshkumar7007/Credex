@@ -19,6 +19,7 @@ export interface DraftWorkloadLine {
   qualityRequirement: QualityRequirement
   repeatedPrefixPercent: string
   batchablePercent: string
+  inferred?: WorkloadLine['inferred'] | undefined
 }
 
 export const PROVIDER_OPTIONS: ReadonlyArray<{ value: Provider; label: string }> = [
@@ -193,5 +194,6 @@ export function workloadLineToDraft(line: WorkloadLine): DraftWorkloadLine {
     qualityRequirement: line.qualityRequirement,
     repeatedPrefixPercent: String(Math.round(line.repeatedPrefixShare * 10000) / 100),
     batchablePercent: String(Math.round(line.batchableShare * 10000) / 100),
+    inferred: { ...line.inferred },
   }
 }

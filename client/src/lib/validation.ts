@@ -124,7 +124,7 @@ export function validateDraftLines(drafts: readonly DraftWorkloadLine[]): Valida
         ? repeatedPrefixPct / 100
         : Number.NaN,
       batchableShare: Number.isFinite(batchablePct) ? batchablePct / 100 : Number.NaN,
-      inferred: {
+      inferred: draft.inferred ?? {
         provider: false,
         modelId: false,
         requestsPerMonth: false,

@@ -29,13 +29,20 @@ export interface WorkloadFormSubmitPayload {
 
 interface WorkloadFormProps {
   onCalculate: (payload: WorkloadFormSubmitPayload) => void
-  onReset?: () => void
+  onReset?: (() => void) | undefined
+  initialLines?: WorkloadLine[] | null | undefined
 }
 
-function getInitialDraftState(): {
+function getInitialDraftState(initialLines?: WorkloadLine[] | null): {
   drafts: DraftWorkloadLine[]
   onlyCurrentProvider: boolean
 } {
+  if (initialLines && initialLines.length > 0) {
+    return {
+      drafts: initialLines.map(workloadLineToDraft),
+      onlyCurrentProvider: false,
+    }
+  }
   const saved = loadPersistedWorkloadState()
   if (saved) {
     return {
@@ -49,8 +56,38 @@ function getInitialDraftState(): {
   }
 }
 
-export default function WorkloadForm({ onCalculate, onReset }: WorkloadFormProps) {
-  const [initialState] = useState(getInitialDraftState)
+function getInferredFieldLabels(inferred?: WorkloadLine['inferred']): string[] {
+  if (!inferred) return []
+  const labels: Array<[keyof WorkloadLine['inferred'], string]> = [
+    ['provider', 'Provider'],
+    ['modelId', 'Model'],
+    ['requestsPerMonth', 'Monthly requests'],
+    ['averageInputTokens', 'Input tokens'],
+    ['averageOutputTokens', 'Output tokens'],
+    ['taskType', 'Task type'],
+    ['qualityRequirement', 'Quality requirement'],
+    ['repeatedPrefixShare', 'Repeated prefix %'],
+    ['batchableShare', 'Batchable %'],
+  ]
+  return labels.filter(([key]) => inferred[key]).map(([, label]) => label)
+}
+
+function clearInferredForDraftFields(
+  inferred: WorkloadLine['inferred'] | undefined,
+  fields: DraftFieldName[],
+): WorkloadLine['inferred'] | undefined {
+  if (!inferred || fields.length === 0) return inferred
+  const next = { ...inferred }
+  for (const field of fields) {
+    if (field === 'repeatedPrefixPercent') next.repeatedPrefixShare = false
+    else if (field === 'batchablePercent') next.batchableShare = false
+    else next[field] = false
+  }
+  return next
+}
+
+export default function WorkloadForm({ onCalculate, onReset, initialLines }: WorkloadFormProps) {
+  const [initialState] = useState(() => getInitialDraftState(initialLines))
   const [drafts, setDrafts] = useState<DraftWorkloadLine[]>(initialState.drafts)
   const [onlyCurrentProvider, setOnlyCurrentProvider] = useState<boolean>(
     initialState.onlyCurrentProvider,
@@ -73,7 +110,15 @@ export default function WorkloadForm({ onCalculate, onReset }: WorkloadFormProps
     patch: Partial<DraftWorkloadLine>,
     clearedFields: DraftFieldName[] = [],
   ): void {
-    const nextDrafts = drafts.map((line) => (line.id === lineId ? { ...line, ...patch } : line))
+    const nextDrafts = drafts.map((line) =>
+      line.id === lineId
+        ? {
+            ...line,
+            ...patch,
+            inferred: clearInferredForDraftFields(line.inferred, clearedFields),
+          }
+        : line,
+    )
     setDrafts(nextDrafts)
     if (clearedFields.length > 0 && lineErrors[lineId]) {
       const nextLineError = { ...lineErrors[lineId] }
@@ -254,25 +299,34 @@ export default function WorkloadForm({ onCalculate, onReset }: WorkloadFormProps
               <legend className="px-1 text-base font-semibold text-slate-100">
                 Workload line {index + 1}
               </legend>
-              <div className="mb-4 flex flex-wrap items-center justify-end gap-2 border-b border-slate-800 pb-3">
-                <button
-                  type="button"
-                  onClick={() => handleDuplicateLine(line.id)}
-                  disabled={drafts.length >= 20}
-                  aria-label={`Duplicate line ${index + 1}`}
-                  className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-                >
-                  Duplicate line
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveLine(line.id)}
-                  disabled={drafts.length <= 1}
-                  aria-label={`Remove line ${index + 1}`}
-                  className="rounded-md border border-slate-700 bg-transparent px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-                >
-                  Remove line
-                </button>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                <div>
+                  {getInferredFieldLabels(line.inferred).length > 0 ? (
+                    <span className="inline-flex items-center rounded-full border border-amber-400/50 bg-amber-950/60 px-2.5 py-0.5 text-xs font-medium text-amber-200">
+                      Inferred by AI — review: {getInferredFieldLabels(line.inferred).join(', ')}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicateLine(line.id)}
+                    disabled={drafts.length >= 20}
+                    aria-label={`Duplicate line ${index + 1}`}
+                    className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  >
+                    Duplicate line
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveLine(line.id)}
+                    disabled={drafts.length <= 1}
+                    aria-label={`Remove line ${index + 1}`}
+                    className="rounded-md border border-slate-700 bg-transparent px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  >
+                    Remove line
+                  </button>
+                </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -11,4 +11,9 @@ export default defineConfig({
       '@credex/shared': fileURLToPath(new URL('../shared/src/index.ts', import.meta.url)),
     },
   },
+  server: {
+    proxy: {
+      '/api': 'http://localhost:3000',
+    },
+  },
 })
