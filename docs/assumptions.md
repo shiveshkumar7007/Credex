@@ -64,3 +64,8 @@ All cost-engine defaults are defined in [`shared/src/engine/config.ts`](../share
 - **Code files:** [`shared/src/engine/config.ts`](../shared/src/engine/config.ts), [`shared/src/engine/downgrade.ts`](../shared/src/engine/downgrade.ts), [`shared/src/engine/routing.ts`](../shared/src/engine/routing.ts), [`shared/src/engine/engine.ts`](../shared/src/engine/engine.ts).
 - **Default:** `[]` (all 6 priced providers evaluated).
 - **Reasoning:** Restricts candidate selection, routing targets, and top options to approved providers (while still keeping the workload's existing model allowed so the line can always be evaluated without forcing an unrequested vendor switch).
+
+## 9. Date-aware future pricing (`scheduledChanges` and `asOfDate`)
+
+- **Code files:** [`shared/src/pricing.ts`](../shared/src/pricing.ts), [`shared/src/engine/config.ts`](../shared/src/engine/config.ts), [`shared/src/engine/current-cost.ts`](../shared/src/engine/current-cost.ts).
+- **Rule:** Announced future-dated rate changes (such as Google Gemini 4 Carbon and Hydrogen `1.25x` cache write pricing effective `2027-01-12`) are stored in `scheduledChanges` and applied by `resolveActiveModelRates` **only** when `effectiveDate >= change.effectiveOn`. Prior to `2027-01-12`, Gemini 4 cache writes remain `null`. Tests may pass `EngineConfig.asOfDate` (`YYYY-MM-DD`) explicitly for deterministic checks.

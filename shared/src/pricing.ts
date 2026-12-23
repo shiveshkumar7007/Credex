@@ -38,6 +38,14 @@ export interface LongContextPrice {
 export type ModelLifecycleStatus =
   'active' | 'transition-recommended' | 'phasing-out' | 'deprecated'
 
+export interface ScheduledPriceChange {
+  effectiveOn: string
+  promptCacheWriteMultiplier: number
+  writeTtlMinutes: number | null
+  sourceUrl: string
+  note: string
+}
+
 export interface ModelPricing {
   provider: PricedProvider
   modelId: string
@@ -57,6 +65,7 @@ export interface ModelPricing {
   deprecationNote?: string
   deprecationSource?: PriceSource
   pricingNote?: string
+  scheduledChanges?: ScheduledPriceChange[]
   standard: TokenPrice
   promptCache?: PromptCachePrice
   batch?: BatchPrice
@@ -372,6 +381,15 @@ export const modelPricing = [
     lifecycleStatus: 'active',
     pricingNote:
       'Uses implicit caching (95% read discount, no explicit storage fee; 1.25x cache write pricing announced for 2027-01-12).',
+    scheduledChanges: [
+      {
+        effectiveOn: '2027-01-12',
+        promptCacheWriteMultiplier: 1.25,
+        writeTtlMinutes: 5,
+        sourceUrl: googlePricingUrl,
+        note: 'Announced 1.25x cache write rate effective 2027-01-12 (not applied prior to that date).',
+      },
+    ],
     standard: {
       inputPerMillion: 4,
       outputPerMillion: 20,
@@ -399,6 +417,15 @@ export const modelPricing = [
     lifecycleStatus: 'active',
     pricingNote:
       'Uses implicit caching (95% read discount, no explicit storage fee; 1.25x cache write pricing announced for 2027-01-12).',
+    scheduledChanges: [
+      {
+        effectiveOn: '2027-01-12',
+        promptCacheWriteMultiplier: 1.25,
+        writeTtlMinutes: 5,
+        sourceUrl: googlePricingUrl,
+        note: 'Announced 1.25x cache write rate effective 2027-01-12 (not applied prior to that date).',
+      },
+    ],
     standard: {
       inputPerMillion: 1.5,
       outputPerMillion: 7.5,

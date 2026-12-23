@@ -40,6 +40,11 @@ export interface EngineConfig {
    * recommended or targeted by routing (default false).
    */
   includePhasingOut: boolean
+  /**
+   * Optional ISO date (`YYYY-MM-DD`) used to evaluate future-dated
+   * `scheduledChanges` in pricing.ts. Defaults to the current UTC date.
+   */
+  asOfDate?: string
 }
 
 export const DEFAULT_ENGINE_CONFIG: EngineConfig = {

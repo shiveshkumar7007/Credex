@@ -122,6 +122,30 @@ function applyPeakBlend(
   }
 }
 
+function applyScheduledChanges(
+  rates: ActiveModelRates,
+  pricing: ModelPricing,
+  config: EngineConfig,
+): ActiveModelRates {
+  if (!pricing.scheduledChanges || pricing.scheduledChanges.length === 0 || !rates.promptCache) {
+    return rates
+  }
+  const effectiveDate = config.asOfDate ?? new Date().toISOString().slice(0, 10)
+  let promptCache = rates.promptCache
+
+  for (const change of pricing.scheduledChanges) {
+    if (change.effectiveOn <= effectiveDate && promptCache.writePerMillion === null) {
+      promptCache = {
+        ...promptCache,
+        writePerMillion: rates.standard.inputPerMillion * change.promptCacheWriteMultiplier,
+        writeTtlMinutes: change.writeTtlMinutes ?? promptCache.writeTtlMinutes,
+      }
+    }
+  }
+
+  return promptCache === rates.promptCache ? rates : { ...rates, promptCache }
+}
+
 export function resolveActiveModelRates(
   pricing: ModelPricing,
   averageInputTokens: number,
@@ -145,7 +169,7 @@ export function resolveActiveModelRates(
           promptThresholdTokens: undefined,
         }
 
-  return applyPeakBlend(baseRates, pricing, config)
+  return applyPeakBlend(applyScheduledChanges(baseRates, pricing, config), pricing, config)
 }
 
 export function calculateCurrentCost(
