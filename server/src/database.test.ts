@@ -54,24 +54,33 @@ describe('getDatabaseConfig', () => {
     ).toThrow('DATABASE_URL must use postgres:// or postgresql://')
   })
 
-  it('enables verified TLS by default, allows explicit sslmode=disable, and sets bounded pool timeouts', () => {
+  it('enables verified TLS by default, normalizes sslmode aliases to verify-full, allows explicit sslmode=disable, and sets bounded pool timeouts', () => {
     const neonConfig = getDatabaseConfig({
       DATABASE_URL:
-        'postgresql://user:pass@ep-cool-host.us-east-2.aws.neon.tech/credex?sslmode=require',
+        'postgresql://user:pass@ep-cool-host.us-east-2.aws.neon.tech/credex?sslmode=require&channel_binding=require',
     })
     expect(neonConfig).toEqual({
       connectionString:
-        'postgresql://user:pass@ep-cool-host.us-east-2.aws.neon.tech/credex?sslmode=require',
+        'postgresql://user:pass@ep-cool-host.us-east-2.aws.neon.tech/credex?sslmode=verify-full&channel_binding=require',
       ssl: { rejectUnauthorized: true },
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,
       max: 10,
     })
 
+    for (const alias of ['prefer', 'verify-ca', 'REQUIRE']) {
+      const normalized = getDatabaseConfig({
+        DATABASE_URL: `postgresql://user:pass@ep-cool-host.us-east-2.aws.neon.tech/credex?sslmode=${alias}`,
+      })
+      expect(new URL(normalized.connectionString).searchParams.get('sslmode')).toBe('verify-full')
+      expect(normalized.ssl).toEqual({ rejectUnauthorized: true })
+    }
+
     const localConfig = getDatabaseConfig({
       DATABASE_URL: 'postgres://postgres:postgres@127.0.0.1:5432/credex?sslmode=disable',
     })
     expect(localConfig.ssl).toBe(false)
+    expect(new URL(localConfig.connectionString).searchParams.get('sslmode')).toBe('disable')
   })
 })
 

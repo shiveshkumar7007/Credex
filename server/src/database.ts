@@ -38,11 +38,17 @@ export function getDatabaseConfig(env: NodeJS.ProcessEnv = process.env): Databas
     throw new Error('DATABASE_URL must use postgres:// or postgresql://')
   }
 
-  const sslMode = parsedUrl.searchParams.get('sslmode')
+  const sslMode = parsedUrl.searchParams.get('sslmode')?.toLowerCase()
   const ssl = sslMode === 'disable' ? false : { rejectUnauthorized: true }
 
+  // Normalize weaker pg aliases to verify-full to match current TLS verification
+  // semantics and silence pg-connection-string v3 / pg v9 deprecation warnings.
+  if (sslMode === 'prefer' || sslMode === 'require' || sslMode === 'verify-ca') {
+    parsedUrl.searchParams.set('sslmode', 'verify-full')
+  }
+
   return {
-    connectionString: databaseUrl,
+    connectionString: parsedUrl.toString(),
     ssl,
     connectionTimeoutMillis: DEFAULT_CONNECTION_TIMEOUT_MS,
     idleTimeoutMillis: DEFAULT_IDLE_TIMEOUT_MS,
