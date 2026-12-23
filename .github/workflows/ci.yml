@@ -14,6 +14,20 @@ jobs:
     name: Format, lint, type-check, test, build, and smoke
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: tokenledger_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d tokenledger_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -39,7 +53,14 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
-      - name: Test
+      - name: Run database migrations against CI Postgres
+        env:
+          DATABASE_URL: postgres://ci_user:ci_password@127.0.0.1:5432/tokenledger_ci?sslmode=disable
+        run: npm run db:migrate --workspace=server
+
+      - name: Test (including Postgres integration tests)
+        env:
+          TEST_DATABASE_URL: postgres://ci_user:ci_password@127.0.0.1:5432/tokenledger_ci?sslmode=disable
         run: npm test
 
       - name: Build
