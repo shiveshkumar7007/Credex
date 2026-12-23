@@ -48,9 +48,14 @@ For `code-generation` and `agentic` work, `isTierAcceptable` requires at least `
 | OpenAI GPT-OSS 120B (`openai/gpt-oss-120b`)                         | mid      | mid                         | mid           | mid             | mid      | mid      | https://console.groq.com/docs/model/openai-gpt-oss-120b        | TODO: verify source — 120B MoE replacement for Llama 3.3 70B; page not opened.        |
 | OpenAI GPT-OSS 20B (`openai/gpt-oss-20b`)                           | small    | small                       | small         | small           | small    | small    | https://console.groq.com/docs/model/openai-gpt-oss-20b         | TODO: verify source — 20B MoE replacement for Llama 3.1 8B; page not opened.          |
 
-## Judgment notes
+## Evidence labels & judgment notes
 
-- Where direct per-task public leaderboard tables were not opened (`gpt-6.2-sol`, `gemini-4-hydrogen`, `mistral-large-4-0` code/agentic split, `mistral-small-4-0-26-03`, `deepseek-flash`, `claude-sonnet-5-5`, Groq Llama 70B/Scout, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`), placements are explicitly flagged `TODO: verify source` as judgment calls backed by search summaries.
+- **Evidence types used in this catalog:**
+  - **Provider-published / search-grounded (`search-grounded`):** Official model overview/lifecycle positioning retrieved via search summaries on `2026-12-17` (raw page HTML not fetched directly inside this sandbox).
+  - **Qualitative engineering judgment (`TODO: verify source`):** Rows where no direct per-task benchmark table was opened (`gpt-6.2-sol`, `gemini-4-hydrogen`, `mistral-large-4-0` code/agentic split, `mistral-small-4-0-26-03`, `deepseek-flash`, `claude-sonnet-5-5`, Groq Llama 70B/Scout, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`).
+  - **Measured third-party benchmarks:** None claimed — unopened benchmark names were deliberately removed.
+- `deprecated` and `pricingVerified: false` models (e.g., Groq Llama 3.x/4 Scout and provisional `gpt-oss` / `qwen3.8-27b`) are excluded from engine recommendations by default.
+- Benchmark or documentation tiering does **not** guarantee production quality — validate recommended alternatives on your own evaluation set before switching live traffic.
 - Unopened benchmark names were removed (`shared/src/tiers.test.ts` fails if any untracked `TODO` source is introduced silently).
 - Unverified benchmark references that were not directly opened were removed.
 - `getModelTier` throws an explicit error when a model or task placement is missing rather than returning `undefined` via type cast.

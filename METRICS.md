@@ -1,6 +1,6 @@
 # Metrics (TokenLedger)
 
-> **Status & review notice:** No product telemetry is implemented yet and zero usage numbers are claimed. Thresholds below are **explicit assumptions** to be calibrated after the owner's 3 customer calls in `CUSTOMER_CONVERSATIONS.md`.
+> **Status & review notice:** Zero usage telemetry is implemented yet and **measured results = none**. Every percentage and count below is a **proposed target / assumption**, not observed data, to be calibrated after the owner's 3 customer calls in `CUSTOMER_CONVERSATIONS.md`.
 
 ## North Star metric and why it fits an infrequently used lead-generation tool
 

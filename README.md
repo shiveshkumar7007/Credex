@@ -1,6 +1,6 @@
 # TokenLedger — LLM Cost Optimizer
 
-TokenLedger (built in the `Credex` repository for the Meterline LLM Cost Optimizer take-home) is a free, deterministic LLM API cost optimizer for engineering teams spending meaningfully on foundation models. It combines a 6-provider / 21-model pricing and quality-tier catalog, a pure 5-lever TypeScript cost engine in `/shared`, an accessible React workload form (plus optional plain-English AI intake behind a review table), shareable `/r/:id` reports with Express-injected Open Graph meta tags and dynamic PNG previews (`/og/:id.png`), lead/price-alert capture with optional Resend email delivery, and a hardened Express + Neon Postgres (Drizzle ORM) backend.
+TokenLedger (built in the `Credex` repository for the Meterline LLM Cost Optimizer take-home) is a free, deterministic LLM API cost optimizer for engineering teams spending meaningfully on foundation models. It combines a 6-provider / 21-model pricing and quality-tier catalog (with date-aware `scheduledChanges`), a pure 5-lever TypeScript cost engine in `/shared`, a lime-and-white React workload form (plus optional plain-English AI intake behind a fully editable review table), shareable `/r/:id` reports with Express-injected Open Graph meta tags and dynamic PNG previews (`/og/:id.png`), lead/price-alert capture with optional Resend email delivery, and a CSP-hardened Express + Neon Postgres (Drizzle ORM) backend.
 
 See [docs/assumptions.md](./docs/assumptions.md) for all default engine modeling assumptions and [ARCHITECTURE.md](./ARCHITECTURE.md) for the lever order, abuse limits, and system design.
 
@@ -35,7 +35,7 @@ Requirements: **Node.js 22.22.0** (matching `.nvmrc`, `.github/workflows/ci.yml`
    npm run dev --workspace=client
    ```
 
-Root verification commands: `npm run check:text`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run hand-check`, and `npm run smoke`.
+- Root checks (`npm test` runs `114` unit/API/UI tests across `29` files plus `3` Postgres-gated integration tests on CI): `npm run check:text`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run hand-check`, and `npm run smoke`.
 
 ## Screenshots, demo video, and deployed URL
 
