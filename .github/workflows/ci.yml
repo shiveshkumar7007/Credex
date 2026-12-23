@@ -21,11 +21,14 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.12.0
+          node-version: 22.22.0
           cache: npm
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Check text file encodings
+        run: npm run check:text
 
       - name: Format check
         run: npm run format:check
