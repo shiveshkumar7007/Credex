@@ -142,12 +142,20 @@ export function createApp(dependencies: AppDependencies = {}): Express {
 
   const resolveIntakeService = () => dependencies.intakeService ?? getDefaultIntakeService()
 
+  const resolveRateLimitExecutor = (): SqlQueryExecutor | null => {
+    if (dependencies.rateLimitExecutor !== undefined) {
+      return dependencies.rateLimitExecutor
+    }
+    // Only fall back to the live Postgres pool when not running with a mocked reportStore.
+    return dependencies.reportStore ? null : connectToDatabase().pool
+  }
+
   const checkEndpointRateLimit = async (
     request: Request,
     bucket: 'reports' | 'leads',
     limit: number,
   ): Promise<{ allowed: boolean; retryAfterSeconds: number }> => {
-    const executor = dependencies.rateLimitExecutor
+    const executor = resolveRateLimitExecutor()
     if (!executor) {
       return { allowed: true, retryAfterSeconds: 0 }
     }

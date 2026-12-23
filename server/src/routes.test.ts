@@ -279,6 +279,48 @@ describe('Day 4 & Day 5 API routes, OG PNG, honeypot, and crawler meta injection
     })
   }, 30_000)
 
+  it('enforces per-IP rate limits on POST /api/reports and POST /api/leads with Retry-After', async () => {
+    const clientDistPath = makeTempClientDist()
+    const { store: reportStore } = createMemoryStore()
+    const blockingRateLimiter: SqlQueryExecutor = {
+      async query(text) {
+        if (text.includes('INSERT INTO rate_limits')) {
+          return { rows: [] }
+        }
+        return { rows: [{ count: 30, window_start: new Date().toISOString() }] }
+      },
+    }
+    const app = createApp({
+      clientDistPath,
+      reportStore,
+      rateLimitExecutor: blockingRateLimiter,
+      rateLimitSalt: 'test-salt',
+    })
+
+    await withServer(app, async (baseUrl) => {
+      const reportRes = await fetch(`${baseUrl}/api/reports`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workload: [sampleLine], restrictToProviders: [] }),
+      })
+      expect(reportRes.status).toBe(429)
+      expect(Number(reportRes.headers.get('retry-after'))).toBeGreaterThan(0)
+
+      const leadRes = await fetch(`${baseUrl}/api/leads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'user@example.com',
+          reportId: 'share_report_00000001',
+          intent: 'report',
+          website: '',
+        }),
+      })
+      expect(leadRes.status).toBe(429)
+      expect(Number(leadRes.headers.get('retry-after'))).toBeGreaterThan(0)
+    })
+  })
+
   it('escapes XML special characters in OG/meta strings', () => {
     expect(escapeXml("<script>\"alert&'x'</script>")).toBe(
       '&lt;script&gt;&quot;alert&amp;&apos;x&apos;&lt;/script&gt;',
