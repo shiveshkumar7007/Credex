@@ -21,6 +21,7 @@ import {
   savePersistedWorkloadState,
 } from '../lib/storage'
 import { validateDraftLines, type DraftFieldName, type DraftLineErrors } from '../lib/validation'
+import { AlertIcon, ArrowRightIcon, CopyIcon, PlusIcon, ResetIcon, TrashIcon } from './Icons'
 
 export interface WorkloadFormSubmitPayload {
   lines: WorkloadLine[]
@@ -216,50 +217,39 @@ export default function WorkloadForm({ onCalculate, onReset, initialLines }: Wor
     })
   }
 
-  const inputClass =
-    'mt-1.5 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300'
-  const invalidInputClass =
-    'mt-1.5 block w-full rounded-lg border border-rose-400 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300'
-
   return (
     <form
       onSubmit={handleSubmit}
       noValidate
       aria-label="Workload cost estimator"
-      className="space-y-6"
+      className="space-y-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleLoadExample}
-            className="rounded-lg border border-cyan-400/50 bg-cyan-950/60 px-3.5 py-2 text-sm font-medium text-cyan-200 transition hover:bg-cyan-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-          >
+      <div className="tl-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={handleLoadExample} className="tl-btn-secondary">
             Load example
           </button>
           <button
             type="button"
             onClick={handleAddLine}
             disabled={drafts.length >= 20}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm font-medium text-slate-100 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+            className="tl-btn-secondary"
           >
+            <PlusIcon className="size-3.5" />
             Add workload line ({drafts.length}/20)
           </button>
-          <button
-            type="button"
-            onClick={handleReset}
-            className="rounded-lg border border-slate-700 bg-transparent px-3.5 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-          >
+          <button type="button" onClick={handleReset} className="tl-btn-ghost">
+            <ResetIcon />
             Reset
           </button>
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-slate-200">
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--color-text-primary)]">
           <input
             type="checkbox"
             checked={onlyCurrentProvider}
             onChange={(event) => handleToggleProviderRestriction(event.target.checked)}
-            className="size-4 rounded border-slate-600 bg-slate-950 text-cyan-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+            className="size-4 cursor-pointer rounded border-[var(--color-border-strong)] accent-[#192019]"
           />
           <span>Only consider my current provider</span>
         </label>
@@ -268,13 +258,14 @@ export default function WorkloadForm({ onCalculate, onReset, initialLines }: Wor
       {formError ? (
         <div
           role="alert"
-          className="rounded-xl border border-rose-500/60 bg-rose-950/60 px-4 py-3 text-sm text-rose-100"
+          className="flex items-center gap-2 rounded-lg border border-[var(--color-error-border)] bg-[var(--color-error-bg)] px-4 py-3 text-sm font-medium text-[var(--color-error-text)]"
         >
+          <AlertIcon className="size-4 shrink-0" />
           {formError}
         </div>
       ) : null}
 
-      <div className="space-y-5">
+      <div className="space-y-4">
         {drafts.map((line, index) => {
           const errors = lineErrors[line.id] ?? {}
           const providerModels = getModelsForProvider(line.provider)
@@ -282,6 +273,7 @@ export default function WorkloadForm({ onCalculate, onReset, initialLines }: Wor
           const lifecycleBadge = selectedModel
             ? getLifecycleBadgeLabel(selectedModel.lifecycleStatus)
             : null
+          const inferredLabels = getInferredFieldLabels(line.inferred)
 
           const prefix = `line-${index}`
           const modelHintId = `${prefix}-model-hint`
@@ -292,361 +284,417 @@ export default function WorkloadForm({ onCalculate, onReset, initialLines }: Wor
           const batchHintId = `${prefix}-batch-hint`
 
           return (
-            <fieldset
-              key={line.id}
-              className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-sm"
-            >
-              <legend className="px-1 text-base font-semibold text-slate-100">
-                Workload line {index + 1}
-              </legend>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                <div>
-                  {getInferredFieldLabels(line.inferred).length > 0 ? (
-                    <span className="inline-flex items-center rounded-full border border-amber-400/50 bg-amber-950/60 px-2.5 py-0.5 text-xs font-medium text-amber-200">
-                      Inferred by AI — review: {getInferredFieldLabels(line.inferred).join(', ')}
+            <fieldset key={line.id} className="tl-card overflow-hidden">
+              <legend className="sr-only">Workload line {index + 1}</legend>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-4 py-2.5 sm:px-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-[var(--color-text-primary)] px-1.5 text-[11px] font-semibold tabular-nums text-white">
+                    {index + 1}
+                  </span>
+                  <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                    Workload line {index + 1}
+                  </span>
+                  {selectedModel ? (
+                    <span className="tl-badge hidden sm:inline-flex">
+                      {selectedModel.displayName}
+                    </span>
+                  ) : null}
+                  {lifecycleBadge ? (
+                    <span className="tl-badge tl-badge-warning">{lifecycleBadge}</span>
+                  ) : null}
+                  {selectedModel?.pricingVerified === false ? (
+                    <span className="tl-badge">Unverified rate</span>
+                  ) : null}
+                  {inferredLabels.length > 0 ? (
+                    <span className="tl-badge tl-badge-warning">
+                      Inferred by AI — review: {inferredLabels.join(', ')}
                     </span>
                   ) : null}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => handleDuplicateLine(line.id)}
                     disabled={drafts.length >= 20}
                     aria-label={`Duplicate line ${index + 1}`}
-                    className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                    className="tl-btn-ghost"
                   >
-                    Duplicate line
+                    <CopyIcon />
+                    <span className="hidden sm:inline">Duplicate</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRemoveLine(line.id)}
                     disabled={drafts.length <= 1}
                     aria-label={`Remove line ${index + 1}`}
-                    className="rounded-md border border-slate-700 bg-transparent px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                    className="tl-btn-ghost hover:text-[var(--color-error-text)]"
                   >
-                    Remove line
+                    <TrashIcon />
+                    <span className="hidden sm:inline">Remove</span>
                   </button>
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <div>
-                  <label
-                    htmlFor={`${prefix}-provider`}
-                    className="block text-sm font-medium text-slate-200"
-                  >
-                    Provider
-                  </label>
-                  <select
-                    id={`${prefix}-provider`}
-                    value={line.provider}
-                    aria-invalid={Boolean(errors.provider)}
-                    aria-describedby={errors.provider ? `${prefix}-provider-err` : undefined}
-                    onChange={(event) =>
-                      handleProviderChange(line.id, event.target.value as Provider)
-                    }
-                    className={errors.provider ? invalidInputClass : inputClass}
-                  >
-                    {PROVIDER_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.provider ? (
-                    <p id={`${prefix}-provider-err`} className="mt-1 text-xs text-rose-300">
-                      {errors.provider}
-                    </p>
-                  ) : null}
-                </div>
+              <div className="space-y-4 p-4 sm:p-5">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor={`${prefix}-provider`}
+                      className="mb-1.5 block text-xs font-semibold text-[var(--color-text-primary)]"
+                    >
+                      Provider
+                    </label>
+                    <select
+                      id={`${prefix}-provider`}
+                      value={line.provider}
+                      aria-invalid={Boolean(errors.provider)}
+                      aria-describedby={errors.provider ? `${prefix}-provider-err` : undefined}
+                      onChange={(event) =>
+                        handleProviderChange(line.id, event.target.value as Provider)
+                      }
+                      className={`tl-input ${errors.provider ? 'tl-input-error' : ''}`}
+                    >
+                      {PROVIDER_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.provider ? (
+                      <p
+                        id={`${prefix}-provider-err`}
+                        className="mt-1 text-xs font-medium text-[var(--color-error-text)]"
+                      >
+                        {errors.provider}
+                      </p>
+                    ) : null}
+                  </div>
 
-                <div className="sm:col-span-2 lg:col-span-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="sm:col-span-2">
                     <label
                       htmlFor={`${prefix}-model`}
-                      className="block text-sm font-medium text-slate-200"
+                      className="mb-1.5 block text-xs font-semibold text-[var(--color-text-primary)]"
                     >
                       Model
                     </label>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {lifecycleBadge ? (
-                        <span className="rounded-full border border-amber-400/60 bg-amber-950/70 px-2.5 py-0.5 text-xs font-medium text-amber-200">
-                          {lifecycleBadge}
-                        </span>
-                      ) : null}
-                      {selectedModel?.pricingVerified === false ? (
-                        <span className="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-xs font-medium text-slate-200">
-                          Unverified rate
-                        </span>
-                      ) : null}
-                    </div>
+                    <select
+                      id={`${prefix}-model`}
+                      value={line.modelId}
+                      aria-invalid={Boolean(errors.modelId)}
+                      aria-describedby={
+                        errors.modelId ? `${prefix}-model-err ${modelHintId}` : modelHintId
+                      }
+                      onChange={(event) =>
+                        updateDraft(line.id, { modelId: event.target.value }, ['modelId'])
+                      }
+                      className={`tl-input ${errors.modelId ? 'tl-input-error' : ''}`}
+                    >
+                      {providerModels.map((model) => (
+                        <option key={model.modelId} value={model.modelId}>
+                          {getModelOptionLabel(model)}
+                        </option>
+                      ))}
+                    </select>
+                    <p
+                      id={modelHintId}
+                      className="mt-1 text-[11px] tabular-nums text-[var(--color-text-secondary)]"
+                    >
+                      {selectedModel
+                        ? `$${selectedModel.standard.inputPerMillion}/1M in · $${selectedModel.standard.outputPerMillion}/1M out${
+                            selectedModel.hasPeakOffPeak ? ' (off-peak; engine blends peak)' : ''
+                          }`
+                        : 'Select your current production model.'}
+                    </p>
+                    {errors.modelId ? (
+                      <p
+                        id={`${prefix}-model-err`}
+                        className="mt-1 text-xs font-medium text-[var(--color-error-text)]"
+                      >
+                        {errors.modelId}
+                      </p>
+                    ) : null}
                   </div>
-                  <select
-                    id={`${prefix}-model`}
-                    value={line.modelId}
-                    aria-invalid={Boolean(errors.modelId)}
-                    aria-describedby={
-                      errors.modelId ? `${prefix}-model-err ${modelHintId}` : modelHintId
-                    }
-                    onChange={(event) =>
-                      updateDraft(line.id, { modelId: event.target.value }, ['modelId'])
-                    }
-                    className={errors.modelId ? invalidInputClass : inputClass}
-                  >
-                    {providerModels.map((model) => (
-                      <option key={model.modelId} value={model.modelId}>
-                        {getModelOptionLabel(model)}
-                      </option>
-                    ))}
-                  </select>
-                  <p id={modelHintId} className="mt-1 text-xs text-slate-400">
-                    {selectedModel
-                      ? `$${selectedModel.standard.inputPerMillion}/1M in · $${selectedModel.standard.outputPerMillion}/1M out${
-                          selectedModel.hasPeakOffPeak ? ' (off-peak; engine blends peak)' : ''
-                        }`
-                      : 'Select your current production model.'}
-                  </p>
-                  {errors.modelId ? (
-                    <p id={`${prefix}-model-err`} className="mt-1 text-xs text-rose-300">
-                      {errors.modelId}
+                </div>
+
+                <div className="grid gap-4 border-t border-[var(--color-border)] pt-4 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor={`${prefix}-req`}
+                      className="mb-1.5 block text-xs font-semibold text-[var(--color-text-primary)]"
+                    >
+                      Requests per month
+                    </label>
+                    <input
+                      id={`${prefix}-req`}
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={line.requestsPerMonth}
+                      aria-invalid={Boolean(errors.requestsPerMonth)}
+                      aria-describedby={
+                        errors.requestsPerMonth ? `${prefix}-req-err ${reqHintId}` : reqHintId
+                      }
+                      onChange={(event) =>
+                        updateDraft(line.id, { requestsPerMonth: event.target.value }, [
+                          'requestsPerMonth',
+                        ])
+                      }
+                      className={`tl-input tabular-nums ${
+                        errors.requestsPerMonth ? 'tl-input-error' : ''
+                      }`}
+                    />
+                    <p
+                      id={reqHintId}
+                      className="mt-1 text-[11px] text-[var(--color-text-secondary)]"
+                    >
+                      Total API calls per 30-day month.
                     </p>
-                  ) : null}
-                </div>
+                    {errors.requestsPerMonth ? (
+                      <p
+                        id={`${prefix}-req-err`}
+                        className="mt-1 text-xs font-medium text-[var(--color-error-text)]"
+                      >
+                        {errors.requestsPerMonth}
+                      </p>
+                    ) : null}
+                  </div>
 
-                <div>
-                  <label
-                    htmlFor={`${prefix}-req`}
-                    className="block text-sm font-medium text-slate-200"
-                  >
-                    Requests per month
-                  </label>
-                  <input
-                    id={`${prefix}-req`}
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={line.requestsPerMonth}
-                    aria-invalid={Boolean(errors.requestsPerMonth)}
-                    aria-describedby={
-                      errors.requestsPerMonth ? `${prefix}-req-err ${reqHintId}` : reqHintId
-                    }
-                    onChange={(event) =>
-                      updateDraft(line.id, { requestsPerMonth: event.target.value }, [
-                        'requestsPerMonth',
-                      ])
-                    }
-                    className={errors.requestsPerMonth ? invalidInputClass : inputClass}
-                  />
-                  <p id={reqHintId} className="mt-1 text-xs text-slate-400">
-                    Total API calls per 30-day month.
-                  </p>
-                  {errors.requestsPerMonth ? (
-                    <p id={`${prefix}-req-err`} className="mt-1 text-xs text-rose-300">
-                      {errors.requestsPerMonth}
+                  <div>
+                    <label
+                      htmlFor={`${prefix}-in`}
+                      className="mb-1.5 block text-xs font-semibold text-[var(--color-text-primary)]"
+                    >
+                      Average input tokens
+                    </label>
+                    <input
+                      id={`${prefix}-in`}
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={line.averageInputTokens}
+                      aria-invalid={Boolean(errors.averageInputTokens)}
+                      aria-describedby={
+                        errors.averageInputTokens ? `${prefix}-in-err ${inHintId}` : inHintId
+                      }
+                      onChange={(event) =>
+                        updateDraft(line.id, { averageInputTokens: event.target.value }, [
+                          'averageInputTokens',
+                        ])
+                      }
+                      className={`tl-input tabular-nums ${
+                        errors.averageInputTokens ? 'tl-input-error' : ''
+                      }`}
+                    />
+                    <p
+                      id={inHintId}
+                      className="mt-1 text-[11px] text-[var(--color-text-secondary)]"
+                    >
+                      Mean prompt tokens incl. system prompt.
                     </p>
-                  ) : null}
-                </div>
+                    {errors.averageInputTokens ? (
+                      <p
+                        id={`${prefix}-in-err`}
+                        className="mt-1 text-xs font-medium text-[var(--color-error-text)]"
+                      >
+                        {errors.averageInputTokens}
+                      </p>
+                    ) : null}
+                  </div>
 
-                <div>
-                  <label
-                    htmlFor={`${prefix}-in`}
-                    className="block text-sm font-medium text-slate-200"
-                  >
-                    Average input tokens
-                  </label>
-                  <input
-                    id={`${prefix}-in`}
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={line.averageInputTokens}
-                    aria-invalid={Boolean(errors.averageInputTokens)}
-                    aria-describedby={
-                      errors.averageInputTokens ? `${prefix}-in-err ${inHintId}` : inHintId
-                    }
-                    onChange={(event) =>
-                      updateDraft(line.id, { averageInputTokens: event.target.value }, [
-                        'averageInputTokens',
-                      ])
-                    }
-                    className={errors.averageInputTokens ? invalidInputClass : inputClass}
-                  />
-                  <p id={inHintId} className="mt-1 text-xs text-slate-400">
-                    Mean prompt tokens per call (including system prompt).
-                  </p>
-                  {errors.averageInputTokens ? (
-                    <p id={`${prefix}-in-err`} className="mt-1 text-xs text-rose-300">
-                      {errors.averageInputTokens}
+                  <div>
+                    <label
+                      htmlFor={`${prefix}-out`}
+                      className="mb-1.5 block text-xs font-semibold text-[var(--color-text-primary)]"
+                    >
+                      Average output tokens
+                    </label>
+                    <input
+                      id={`${prefix}-out`}
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={line.averageOutputTokens}
+                      aria-invalid={Boolean(errors.averageOutputTokens)}
+                      aria-describedby={
+                        errors.averageOutputTokens ? `${prefix}-out-err ${outHintId}` : outHintId
+                      }
+                      onChange={(event) =>
+                        updateDraft(line.id, { averageOutputTokens: event.target.value }, [
+                          'averageOutputTokens',
+                        ])
+                      }
+                      className={`tl-input tabular-nums ${
+                        errors.averageOutputTokens ? 'tl-input-error' : ''
+                      }`}
+                    />
+                    <p
+                      id={outHintId}
+                      className="mt-1 text-[11px] text-[var(--color-text-secondary)]"
+                    >
+                      Mean completion tokens per call.
                     </p>
-                  ) : null}
+                    {errors.averageOutputTokens ? (
+                      <p
+                        id={`${prefix}-out-err`}
+                        className="mt-1 text-xs font-medium text-[var(--color-error-text)]"
+                      >
+                        {errors.averageOutputTokens}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
 
-                <div>
-                  <label
-                    htmlFor={`${prefix}-out`}
-                    className="block text-sm font-medium text-slate-200"
-                  >
-                    Average output tokens
-                  </label>
-                  <input
-                    id={`${prefix}-out`}
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={line.averageOutputTokens}
-                    aria-invalid={Boolean(errors.averageOutputTokens)}
-                    aria-describedby={
-                      errors.averageOutputTokens ? `${prefix}-out-err ${outHintId}` : outHintId
-                    }
-                    onChange={(event) =>
-                      updateDraft(line.id, { averageOutputTokens: event.target.value }, [
-                        'averageOutputTokens',
-                      ])
-                    }
-                    className={errors.averageOutputTokens ? invalidInputClass : inputClass}
-                  />
-                  <p id={outHintId} className="mt-1 text-xs text-slate-400">
-                    Mean completion tokens per call.
-                  </p>
-                  {errors.averageOutputTokens ? (
-                    <p id={`${prefix}-out-err`} className="mt-1 text-xs text-rose-300">
-                      {errors.averageOutputTokens}
+                <div className="grid gap-4 border-t border-[var(--color-border)] pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <label
+                      htmlFor={`${prefix}-task`}
+                      className="mb-1.5 block text-xs font-semibold text-[var(--color-text-primary)]"
+                    >
+                      Task type
+                    </label>
+                    <select
+                      id={`${prefix}-task`}
+                      value={line.taskType}
+                      onChange={(event) =>
+                        updateDraft(line.id, { taskType: event.target.value as TaskType }, [
+                          'taskType',
+                        ])
+                      }
+                      className="tl-input"
+                    >
+                      {TASK_TYPE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-[11px] text-[var(--color-text-secondary)]">
+                      {TASK_TYPE_OPTIONS.find((item) => item.value === line.taskType)?.hint}
                     </p>
-                  ) : null}
-                </div>
+                  </div>
 
-                <div>
-                  <label
-                    htmlFor={`${prefix}-task`}
-                    className="block text-sm font-medium text-slate-200"
-                  >
-                    Task type
-                  </label>
-                  <select
-                    id={`${prefix}-task`}
-                    value={line.taskType}
-                    onChange={(event) =>
-                      updateDraft(line.id, { taskType: event.target.value as TaskType }, [
-                        'taskType',
-                      ])
-                    }
-                    className={inputClass}
-                  >
-                    {TASK_TYPE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {TASK_TYPE_OPTIONS.find((item) => item.value === line.taskType)?.hint}
-                  </p>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor={`${prefix}-quality`}
-                    className="block text-sm font-medium text-slate-200"
-                  >
-                    Quality requirement
-                  </label>
-                  <select
-                    id={`${prefix}-quality`}
-                    value={line.qualityRequirement}
-                    onChange={(event) =>
-                      updateDraft(
-                        line.id,
-                        { qualityRequirement: event.target.value as QualityRequirement },
-                        ['qualityRequirement'],
-                      )
-                    }
-                    className={inputClass}
-                  >
-                    {QUALITY_REQUIREMENT_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {
-                      QUALITY_REQUIREMENT_OPTIONS.find(
-                        (item) => item.value === line.qualityRequirement,
-                      )?.hint
-                    }
-                  </p>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor={`${prefix}-prefix`}
-                    className="block text-sm font-medium text-slate-200"
-                  >
-                    Repeated-prefix share (%)
-                  </label>
-                  <input
-                    id={`${prefix}-prefix`}
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={line.repeatedPrefixPercent}
-                    aria-invalid={Boolean(errors.repeatedPrefixPercent)}
-                    aria-describedby={
-                      errors.repeatedPrefixPercent
-                        ? `${prefix}-prefix-err ${prefixHintId}`
-                        : prefixHintId
-                    }
-                    onChange={(event) =>
-                      updateDraft(line.id, { repeatedPrefixPercent: event.target.value }, [
-                        'repeatedPrefixPercent',
-                      ])
-                    }
-                    className={errors.repeatedPrefixPercent ? invalidInputClass : inputClass}
-                  />
-                  <p id={prefixHintId} className="mt-1 text-xs text-slate-400">
-                    Share of input tokens reused from a stable system/context prefix (0–100%).
-                  </p>
-                  {errors.repeatedPrefixPercent ? (
-                    <p id={`${prefix}-prefix-err`} className="mt-1 text-xs text-rose-300">
-                      {errors.repeatedPrefixPercent}
+                  <div>
+                    <label
+                      htmlFor={`${prefix}-quality`}
+                      className="mb-1.5 block text-xs font-semibold text-[var(--color-text-primary)]"
+                    >
+                      Quality requirement
+                    </label>
+                    <select
+                      id={`${prefix}-quality`}
+                      value={line.qualityRequirement}
+                      onChange={(event) =>
+                        updateDraft(
+                          line.id,
+                          { qualityRequirement: event.target.value as QualityRequirement },
+                          ['qualityRequirement'],
+                        )
+                      }
+                      className="tl-input"
+                    >
+                      {QUALITY_REQUIREMENT_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-[11px] text-[var(--color-text-secondary)]">
+                      {
+                        QUALITY_REQUIREMENT_OPTIONS.find(
+                          (item) => item.value === line.qualityRequirement,
+                        )?.hint
+                      }
                     </p>
-                  ) : null}
-                </div>
+                  </div>
 
-                <div>
-                  <label
-                    htmlFor={`${prefix}-batch`}
-                    className="block text-sm font-medium text-slate-200"
-                  >
-                    Batchable share (%)
-                  </label>
-                  <input
-                    id={`${prefix}-batch`}
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={line.batchablePercent}
-                    aria-invalid={Boolean(errors.batchablePercent)}
-                    aria-describedby={
-                      errors.batchablePercent ? `${prefix}-batch-err ${batchHintId}` : batchHintId
-                    }
-                    onChange={(event) =>
-                      updateDraft(line.id, { batchablePercent: event.target.value }, [
-                        'batchablePercent',
-                      ])
-                    }
-                    className={errors.batchablePercent ? invalidInputClass : inputClass}
-                  />
-                  <p id={batchHintId} className="mt-1 text-xs text-slate-400">
-                    Share of requests that can wait up to 24 hours for async Batch APIs (0–100%).
-                  </p>
-                  {errors.batchablePercent ? (
-                    <p id={`${prefix}-batch-err`} className="mt-1 text-xs text-rose-300">
-                      {errors.batchablePercent}
+                  <div>
+                    <label
+                      htmlFor={`${prefix}-prefix`}
+                      className="mb-1.5 block text-xs font-semibold text-[var(--color-text-primary)]"
+                    >
+                      Repeated-prefix share (%)
+                    </label>
+                    <input
+                      id={`${prefix}-prefix`}
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={line.repeatedPrefixPercent}
+                      aria-invalid={Boolean(errors.repeatedPrefixPercent)}
+                      aria-describedby={
+                        errors.repeatedPrefixPercent
+                          ? `${prefix}-prefix-err ${prefixHintId}`
+                          : prefixHintId
+                      }
+                      onChange={(event) =>
+                        updateDraft(line.id, { repeatedPrefixPercent: event.target.value }, [
+                          'repeatedPrefixPercent',
+                        ])
+                      }
+                      className={`tl-input tabular-nums ${
+                        errors.repeatedPrefixPercent ? 'tl-input-error' : ''
+                      }`}
+                    />
+                    <p
+                      id={prefixHintId}
+                      className="mt-1 text-[11px] text-[var(--color-text-secondary)]"
+                    >
+                      Stable system/context prefix (0–100%).
                     </p>
-                  ) : null}
+                    {errors.repeatedPrefixPercent ? (
+                      <p
+                        id={`${prefix}-prefix-err`}
+                        className="mt-1 text-xs font-medium text-[var(--color-error-text)]"
+                      >
+                        {errors.repeatedPrefixPercent}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor={`${prefix}-batch`}
+                      className="mb-1.5 block text-xs font-semibold text-[var(--color-text-primary)]"
+                    >
+                      Batchable share (%)
+                    </label>
+                    <input
+                      id={`${prefix}-batch`}
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={line.batchablePercent}
+                      aria-invalid={Boolean(errors.batchablePercent)}
+                      aria-describedby={
+                        errors.batchablePercent ? `${prefix}-batch-err ${batchHintId}` : batchHintId
+                      }
+                      onChange={(event) =>
+                        updateDraft(line.id, { batchablePercent: event.target.value }, [
+                          'batchablePercent',
+                        ])
+                      }
+                      className={`tl-input tabular-nums ${
+                        errors.batchablePercent ? 'tl-input-error' : ''
+                      }`}
+                    />
+                    <p
+                      id={batchHintId}
+                      className="mt-1 text-[11px] text-[var(--color-text-secondary)]"
+                    >
+                      Traffic able to wait up to 24h (0–100%).
+                    </p>
+                    {errors.batchablePercent ? (
+                      <p
+                        id={`${prefix}-batch-err`}
+                        className="mt-1 text-xs font-medium text-[var(--color-error-text)]"
+                      >
+                        {errors.batchablePercent}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
               </div>
             </fieldset>
@@ -654,16 +702,14 @@ export default function WorkloadForm({ onCalculate, onReset, initialLines }: Wor
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-xs text-slate-400">
-          Calculations run locally in your browser via the deterministic shared engine. No form data
-          is sent to a server yet.
+      <div className="tl-panel flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-5">
+        <p className="text-xs text-[var(--color-text-secondary)]">
+          Calculations run locally in your browser via the deterministic shared engine. Form data is
+          sent to the server only when you save, share, or email a report.
         </p>
-        <button
-          type="submit"
-          className="rounded-xl bg-cyan-300 px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-        >
+        <button type="submit" className="tl-btn-primary px-5">
           Calculate savings
+          <ArrowRightIcon className="size-4" />
         </button>
       </div>
     </form>

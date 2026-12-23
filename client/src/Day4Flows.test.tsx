@@ -100,12 +100,26 @@ describe('Day 4 & Day 5 client flows', () => {
     expect(screen.getByText(/Mapped GPT-4-class to gpt-6.2-sol/i)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Estimated savings report/i })).toBeNull()
 
+    // Edit input/output tokens and prefix share directly inside the review table before confirming.
+    fireEvent.change(screen.getByLabelText(/Extracted line 1 average input tokens/i), {
+      target: { value: '1800' },
+    })
+    fireEvent.change(screen.getByLabelText(/Extracted line 1 batchable percent/i), {
+      target: { value: '50' },
+    })
+
     fireEvent.click(screen.getByRole('button', { name: /Confirm & load into form/i }))
     expect(await screen.findByText(/Inferred by AI — review:/i)).toBeInTheDocument()
+    expect(window.localStorage.getItem('llm-cost-optimizer.workload.v1')).toContain(
+      '"averageInputTokens":1800',
+    )
+    expect(window.localStorage.getItem('llm-cost-optimizer.workload.v1')).toContain(
+      '"batchableShare":0.5',
+    )
 
-    const inputTokens = screen.getByLabelText(/Average input tokens/i)
-    fireEvent.change(inputTokens, { target: { value: '1500' } })
-    expect(screen.getByText(/Inferred by AI — review:/i).textContent).not.toContain('Input tokens')
+    const outputTokens = screen.getByLabelText(/Average output tokens/i)
+    fireEvent.change(outputTokens, { target: { value: '400' } })
+    expect(screen.getByText(/Inferred by AI — review:/i).textContent).not.toContain('Output tokens')
   })
 
   it('generates a shareable report link and submits lead email with honest status', async () => {
@@ -184,6 +198,48 @@ describe('Day 4 & Day 5 client flows', () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe('/')
       expect(screen.getByText(/Estimate real LLM API savings/i)).toBeInTheDocument()
+    })
+  })
+
+  it('clears saved share link state when the user recalculates a new workload', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/config') {
+        return new Response(JSON.stringify({ aiEnabled: false, bookingUrl: null }), {
+          status: 200,
+        })
+      }
+      if (url === '/api/reports') {
+        return new Response(
+          JSON.stringify({
+            id: 'share_report_00000077',
+            url: 'http://localhost/r/share_report_00000077',
+            sharePath: '/r/share_report_00000077',
+            result: calculateEngine([sampleLine]),
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return new Response('{}', { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Load example/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /Generate shareable link/i }))
+    expect(
+      await screen.findByRole('link', { name: /\/r\/share_report_00000077/i }),
+    ).toBeInTheDocument()
+
+    // Recalculate after editing a request count -> old share link must disappear.
+    fireEvent.change(screen.getAllByLabelText(/Requests per month/i)[0]!, {
+      target: { value: '50000' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Calculate savings/i }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: /\/r\/share_report_00000077/i })).toBeNull()
+      expect(screen.getByRole('button', { name: /Generate shareable link/i })).toBeInTheDocument()
     })
   })
 })

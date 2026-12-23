@@ -8,6 +8,15 @@ import type {
   WorkloadLine,
 } from '@credex/shared'
 import { saveShareableReport, submitReportLead } from '../lib/api'
+import {
+  AlertIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  MailIcon,
+  ShareIcon,
+} from './Icons'
 
 const LeverChart = lazy(() => import('./LeverChart'))
 
@@ -32,11 +41,11 @@ function getModelDisplayName(modelId: string): string {
   return modelPricing.find((item) => item.modelId === modelId)?.displayName ?? modelId
 }
 
-function getWarningTone(code: EngineWarningCode): string {
+function getWarningClasses(code: EngineWarningCode): string {
   if (code === 'large-savings' || code === 'current-model-deprecated') {
-    return 'border-amber-400/60 bg-amber-950/60 text-amber-100'
+    return 'border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] text-[var(--color-warning-text)]'
   }
-  return 'border-slate-700 bg-slate-900 text-slate-200'
+  return 'border-[var(--color-border-strong)] bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]'
 }
 
 export default function ResultsView({
@@ -49,13 +58,14 @@ export default function ResultsView({
   onRunYourOwn,
 }: ResultsViewProps) {
   const [priceAlertEmail, setPriceAlertEmail] = useState('')
+  const [priceAlertWebsite, setPriceAlertWebsite] = useState('')
   const [priceAlertStatus, setPriceAlertStatus] = useState<string | null>(null)
   const [savingShare, setSavingShare] = useState(false)
   const [shareInfo, setShareInfo] = useState<{ id: string; sharePath: string } | null>(
     sharedReportId ? { id: sharedReportId, sharePath: `/r/${sharedReportId}` } : null,
   )
   const [shareError, setShareError] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [leadEmail, setLeadEmail] = useState('')
   const [leadCompany, setLeadCompany] = useState('')
   const [leadRole, setLeadRole] = useState('')
@@ -73,38 +83,10 @@ export default function ResultsView({
     '2026-12-17',
   )
 
-  async function handleAlertSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault()
-    const trimmed = priceAlertEmail.trim()
-    if (!trimmed) return
-    const reportId = await ensureSavedReportId()
-    if (!reportId) {
-      setPriceAlertStatus(
-        'Saved locally for preview (could not reach server to persist price alert).',
-      )
-      return
-    }
-    const res = await submitReportLead({
-      email: trimmed,
-      company: null,
-      role: null,
-      spendBand: null,
-      reportId,
-      intent: 'price-alert',
-      website: '',
-    })
-    if (!res.ok) {
-      setPriceAlertStatus(res.error)
-      return
-    }
-    setPriceAlertStatus(
-      res.data.duplicate
-        ? 'Price-drop alert already registered for this report.'
-        : res.data.emailStatus === 'sent'
-          ? 'Subscribed and confirmation email sent.'
-          : 'Price-drop alert saved (email delivery disabled until RESEND_API_KEY is configured).',
-    )
-  }
+  const savingsPct =
+    result.totals.currentMonthly > 0
+      ? ((result.totals.monthlySavings / result.totals.currentMonthly) * 100).toFixed(1)
+      : '0.0'
 
   async function ensureSavedReportId(): Promise<string | null> {
     if (shareInfo?.id) return shareInfo.id
@@ -133,10 +115,43 @@ export default function ResultsView({
     const absoluteUrl = `${window.location.origin}${shareInfo.sharePath}`
     try {
       await navigator.clipboard.writeText(absoluteUrl)
-      setCopied(true)
+      setCopyState('copied')
     } catch {
-      setCopied(false)
+      setCopyState('failed')
     }
+  }
+
+  async function handleAlertSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    const trimmed = priceAlertEmail.trim()
+    if (!trimmed) return
+    const reportId = await ensureSavedReportId()
+    if (!reportId) {
+      setPriceAlertStatus(
+        'Saved locally for preview (could not reach server to persist price alert).',
+      )
+      return
+    }
+    const res = await submitReportLead({
+      email: trimmed,
+      company: null,
+      role: null,
+      spendBand: null,
+      reportId,
+      intent: 'price-alert',
+      website: priceAlertWebsite,
+    })
+    if (!res.ok) {
+      setPriceAlertStatus(res.error)
+      return
+    }
+    setPriceAlertStatus(
+      res.data.duplicate
+        ? 'Price-drop alert already registered for this report.'
+        : res.data.emailStatus === 'sent'
+          ? 'Subscribed and confirmation email sent.'
+          : 'Price-drop alert saved (email delivery disabled until RESEND_API_KEY is configured).',
+    )
   }
 
   async function handleLeadSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -203,82 +218,128 @@ export default function ResultsView({
       aria-atomic="false"
       className="space-y-6"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="results-heading" className="text-2xl font-semibold text-slate-100">
-          {sharedReportId ? 'Shared savings report' : 'Estimated savings report'}
-        </h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-xs text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <div className="flex items-baseline gap-2.5">
+            {!sharedReportId ? (
+              <span className="text-xs font-semibold tabular-nums text-[var(--color-lime-ink)]">
+                03
+              </span>
+            ) : null}
+            <h2
+              id="results-heading"
+              className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-2xl"
+            >
+              {sharedReportId ? 'Shared savings report' : 'Estimated savings report'}
+            </h2>
+          </div>
+          <p className="text-xs text-[var(--color-text-secondary)]">
             {onlyCurrentProvider
               ? 'Restricted to current provider(s)'
-              : 'Evaluating all 6 providers'}
-          </span>
-          {sharedReportId && onRunYourOwn ? (
-            <button
-              type="button"
-              onClick={onRunYourOwn}
-              className="rounded-lg bg-cyan-300 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200"
-            >
-              Run your own workload
-            </button>
-          ) : null}
+              : 'Evaluating all 6 providers'}{' '}
+            · Calculated deterministically from active catalog rates
+          </p>
         </div>
+
+        {sharedReportId && onRunYourOwn ? (
+          <button type="button" onClick={onRunYourOwn} className="tl-btn-primary">
+            Run your own workload
+            <ArrowRightIcon className="size-4" />
+          </button>
+        ) : null}
       </div>
 
       {sharedReportId ? (
-        <div className="rounded-2xl border border-cyan-500/40 bg-cyan-950/30 px-4 py-3 text-xs text-cyan-100">
-          Viewing public report <code>{sharedReportId}</code>. Only anonymized workload estimates
-          are shown — email addresses and lead details are never exposed on shared URLs.
+        <div className="flex items-center gap-2 rounded-lg border border-[var(--color-lime-strong)] bg-[var(--color-lime-pale)] px-4 py-2.5 text-xs text-[var(--color-text-primary)]">
+          <CheckIcon className="size-4 shrink-0 text-[var(--color-lime-ink)]" />
+          <span>
+            Viewing public report <code className="font-semibold">{sharedReportId}</code>. Only
+            anonymized workload estimates are shown — email addresses and company names are never
+            exposed on shared URLs.
+          </span>
         </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+      {/* Executive financial summary */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="tl-card p-5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
             Current monthly spend
           </p>
-          <p className="mt-2 text-3xl font-semibold tabular-nums text-slate-100">
+          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-[var(--color-text-primary)] sm:text-[28px]">
             {CURRENCY.format(result.totals.currentMonthly)}
           </p>
+          <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+            {result.lines.length} {result.lines.length === 1 ? 'workload line' : 'workload lines'}
+          </p>
         </div>
 
-        <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/80 p-5">
-          <p className="text-xs font-medium uppercase tracking-wider text-cyan-300">
+        <div className="tl-card p-5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
             Optimised monthly spend
           </p>
-          <p className="mt-2 text-3xl font-semibold tabular-nums text-cyan-300">
+          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-[var(--color-text-primary)] sm:text-[28px]">
             {CURRENCY.format(result.totals.optimisedMonthly)}
           </p>
-          <p className="mt-1 text-xs text-slate-300">
-            Saves {CURRENCY.format(result.totals.monthlySavings)}/month (
+          <p className="mt-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
             {CURRENCY.format(result.totals.optimisationSavings)} optimisation +{' '}
-            {CURRENCY.format(result.totals.meterlineSavings)} Meterline)
+            {CURRENCY.format(result.totals.meterlineSavings)} Meterline
           </p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-500/40 bg-slate-900/80 p-5">
-          <p className="text-xs font-medium uppercase tracking-wider text-emerald-300">
-            Annual savings
-          </p>
-          <p className="mt-2 text-3xl font-semibold tabular-nums text-emerald-300">
+        <div className="rounded-xl border border-[var(--color-lime-strong)] bg-[var(--color-lime-pale)] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-primary)]">
+              Annual savings
+            </p>
+            <span className="rounded bg-[var(--color-lime-primary)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--color-text-primary)]">
+              -{savingsPct}%
+            </span>
+          </div>
+          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-[var(--color-text-primary)] sm:text-[28px]">
             {CURRENCY.format(result.totals.annualSavings)}
           </p>
+          <p className="mt-1 text-xs font-medium tabular-nums text-[var(--color-text-secondary)]">
+            {CURRENCY.format(result.totals.monthlySavings)}/month total estimated saving
+          </p>
+        </div>
+
+        <div className="tl-panel flex flex-col justify-between p-5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+            Savings split
+          </p>
+          <dl className="mt-2 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-[var(--color-text-secondary)]">Architecture levers</dt>
+              <dd className="font-semibold tabular-nums text-[var(--color-text-primary)]">
+                {CURRENCY.format(result.totals.optimisationSavings)}/mo
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-[var(--color-border)] pt-1.5">
+              <dt className="text-[var(--color-text-secondary)]">Meterline 20% (assumed)</dt>
+              <dd className="font-semibold tabular-nums text-[var(--color-text-primary)]">
+                {CURRENCY.format(result.totals.meterlineSavings)}/mo
+              </dd>
+            </div>
+          </dl>
         </div>
       </div>
 
+      {/* Honest status blocks */}
       {result.highSavings ? (
         <section
           aria-label="Meterline committed capacity"
-          className="rounded-2xl border border-amber-400/50 bg-amber-950/40 p-5"
+          className="rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-bg-secondary)] p-5 sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl space-y-1">
-              <h3 className="text-base font-semibold text-amber-100">
-                High savings detected — explore Meterline committed capacity
+              <span className="tl-badge tl-badge-lime">High savings opportunity</span>
+              <h3 className="text-base font-semibold tracking-tight text-[var(--color-text-primary)]">
+                Explore Meterline committed capacity
               </h3>
-              <p className="text-sm text-amber-200/90">
+              <p className="text-sm text-[var(--color-text-secondary)]">
                 Estimated savings exceed $1,000/month. Lock in the final 20% committed-use tier or
-                verify multi-provider routing before changing production traffic.
+                validate multi-provider routing before changing production traffic.
               </p>
             </div>
             {bookingUrl ? (
@@ -286,22 +347,24 @@ export default function ResultsView({
                 href={bookingUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
+                className="tl-btn-dark shrink-0"
               >
                 Book a capacity review call
+                <ExternalLinkIcon />
               </a>
             ) : (
               <a
                 href="#book-capacity-review"
                 onClick={(event) => event.preventDefault()}
-                className="rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
+                className="tl-btn-dark shrink-0"
               >
                 Book a capacity review call
+                <ArrowRightIcon />
               </a>
             )}
           </div>
           {!bookingUrl ? (
-            <p className="mt-2 text-xs text-amber-200/80">
+            <p className="mt-2.5 text-xs text-[var(--color-text-secondary)]">
               Placeholder scheduling link — set <code>BOOKING_URL</code> on the server to activate
               live booking.
             </p>
@@ -312,33 +375,38 @@ export default function ResultsView({
       {result.alreadyEfficient ? (
         <div
           role="status"
-          className="rounded-2xl border border-emerald-500/40 bg-emerald-950/40 p-5 text-sm text-emerald-100"
+          className="flex items-start gap-3 rounded-xl border border-[var(--color-success-border)] bg-[var(--color-success-bg)] p-5 text-sm text-[var(--color-success-text)]"
         >
-          <p className="font-semibold">Your model stack is already efficient.</p>
-          <p className="mt-1 text-emerald-200/90">
-            Optimisation levers save less than 5% before committed capacity (
-            {CURRENCY.format(result.totals.optimisationSavings)}/month). No artificial switch is
-            recommended; the remaining {CURRENCY.format(result.totals.meterlineSavings)}/month
-            reflects the assumed 20% Meterline committed discount only.
-          </p>
+          <CheckIcon className="mt-0.5 size-4 shrink-0" />
+          <div>
+            <p className="font-semibold">Your model stack is already efficient.</p>
+            <p className="mt-1 text-xs leading-relaxed">
+              Optimisation levers save less than 5% before committed capacity (
+              {CURRENCY.format(result.totals.optimisationSavings)}/month). No artificial switch is
+              recommended; the remaining {CURRENCY.format(result.totals.meterlineSavings)}/month
+              reflects the assumed 20% Meterline committed discount only.
+            </p>
+          </div>
         </div>
       ) : null}
 
       {result.lowSavings ? (
-        <div className="rounded-2xl border border-slate-700 bg-slate-900/90 p-5">
-          <h3 className="text-base font-semibold text-slate-100">Savings under $50/month</h3>
-          <p className="mt-1 text-sm text-slate-300">
+        <div className="tl-card p-5">
+          <h3 className="text-base font-semibold text-[var(--color-text-primary)]">
+            Savings under $50/month
+          </h3>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">
             At your current monthly volume, switching or restructuring models saves less than $50
-            per month. Want a note if provider prices drop for these models?
+            per month. Get notified if provider prices drop for this stack.
           </p>
           <form
             onSubmit={(event) => void handleAlertSubmit(event)}
-            className="mt-3 flex flex-wrap items-end gap-3"
+            className="mt-3 flex flex-wrap items-end gap-2.5"
           >
             <div className="min-w-[240px] flex-1">
               <label
                 htmlFor="price-drop-email"
-                className="block text-xs font-medium text-slate-200"
+                className="mb-1 block text-xs font-semibold text-[var(--color-text-primary)]"
               >
                 Tell me when prices drop for my stack
               </label>
@@ -351,25 +419,36 @@ export default function ResultsView({
                   setPriceAlertStatus(null)
                 }}
                 placeholder="you@company.com"
-                className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                className="tl-input"
               />
             </div>
-            <button
-              type="submit"
-              className="rounded-lg border border-cyan-400/50 bg-cyan-950/60 px-4 py-2 text-sm font-medium text-cyan-200 hover:bg-cyan-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-            >
+            <div aria-hidden="true" className="sr-only">
+              <label htmlFor="price-drop-website">Leave empty</label>
+              <input
+                id="price-drop-website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={priceAlertWebsite}
+                onChange={(event) => setPriceAlertWebsite(event.target.value)}
+              />
+            </div>
+            <button type="submit" className="tl-btn-secondary min-h-[38px]">
               Notify me
             </button>
           </form>
           {priceAlertStatus ? (
-            <p className="mt-2 text-xs text-cyan-300">{priceAlertStatus}</p>
+            <p className="mt-2 text-xs font-medium text-[var(--color-success-text)]">
+              {priceAlertStatus}
+            </p>
           ) : null}
         </div>
       ) : null}
 
+      {/* Lazy-loaded Lever Chart */}
       <Suspense
         fallback={
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 text-sm text-slate-300">
+          <div className="tl-panel p-6 text-center text-xs text-[var(--color-text-secondary)]">
             Loading savings breakdown chart...
           </div>
         }
@@ -380,143 +459,203 @@ export default function ResultsView({
         />
       </Suspense>
 
+      {/* Per-line recommendations */}
       <div className="space-y-4">
-        <h3 className="text-lg font-semibold text-slate-100">Per-line breakdown</h3>
-        {result.lines.map((line, index) => (
-          <article
-            key={`${line.currentModelId}-${index}`}
-            className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-5"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 pb-3">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-                  Line {index + 1}
-                </p>
-                <p className="mt-1 text-base font-semibold text-slate-100">
-                  {getModelDisplayName(line.currentModelId)} →{' '}
-                  <span className="text-cyan-300">
-                    {getModelDisplayName(line.recommendedModelId)}
+        <h3 className="text-base font-semibold tracking-tight text-[var(--color-text-primary)]">
+          Per-line breakdown
+        </h3>
+        {result.lines.map((line, index) => {
+          const lineMonthlySavings = line.optimisationSavings + line.meterlineSavings
+          const linePct =
+            line.currentCost > 0
+              ? ((lineMonthlySavings / line.currentCost) * 100).toFixed(1)
+              : '0.0'
+          return (
+            <article key={`${line.currentModelId}-${index}`} className="tl-card overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-5 py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-[var(--color-text-primary)] px-1.5 text-[11px] font-semibold tabular-nums text-white">
+                    {index + 1}
                   </span>
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-slate-300">
-                  Current:{' '}
-                  <strong className="tabular-nums text-slate-100">
-                    {CURRENCY.format(line.currentCost)}
-                  </strong>{' '}
-                  → Optimised:{' '}
-                  <strong className="tabular-nums text-cyan-300">
-                    {CURRENCY.format(line.finalCost)}
-                  </strong>
-                </p>
-                <p className="text-xs text-emerald-300">
-                  Saves {CURRENCY.format(line.optimisationSavings + line.meterlineSavings)}/mo (
-                  {CURRENCY.format(line.annualSavings)}/yr)
-                </p>
-              </div>
-            </div>
+                  <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                    {getModelDisplayName(line.currentModelId)} →{' '}
+                    <span className="rounded bg-[var(--color-lime-pale)] px-1.5 py-0.5 text-[var(--color-text-primary)]">
+                      {getModelDisplayName(line.recommendedModelId)}
+                    </span>
+                  </p>
+                </div>
 
-            <p className="text-sm text-slate-200">{line.reason}</p>
-
-            {line.warnings.length > 0 ? (
-              <ul className="space-y-2" aria-label={`Warnings for line ${index + 1}`}>
-                {line.warnings.map((warning) => (
-                  <li
-                    key={warning.code}
-                    className={`rounded-xl border px-3.5 py-2.5 text-xs ${getWarningTone(warning.code)}`}
-                  >
-                    <strong className="font-semibold uppercase tracking-wide">
-                      {warning.code}:{' '}
+                <div className="flex flex-wrap items-baseline gap-3 text-right">
+                  <p className="text-xs text-[var(--color-text-secondary)]">
+                    <span className="tabular-nums text-[var(--color-text-primary)]">
+                      {CURRENCY.format(line.currentCost)}
+                    </span>{' '}
+                    →{' '}
+                    <strong className="tabular-nums text-[var(--color-text-primary)]">
+                      {CURRENCY.format(line.finalCost)}
                     </strong>
-                    {warning.message}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            {line.topOptions.length > 0 ? (
-              <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Top 3 options for this workload
-                </h4>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {line.topOptions.map((option) => (
-                    <div
-                      key={option.modelId}
-                      className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-100">{option.displayName}</span>
-                        <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] uppercase text-slate-300">
-                          {option.tier}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-sm font-semibold tabular-nums text-cyan-300">
-                        {CURRENCY.format(option.estimatedFinalCost)}/mo
-                      </p>
-                      <p className="mt-1 text-slate-400">{option.tradeOff}</p>
-                    </div>
-                  ))}
+                    /mo
+                  </p>
+                  <span className="tl-badge tl-badge-lime tabular-nums">
+                    -{linePct}% · {CURRENCY.format(line.annualSavings)}/yr
+                  </span>
                 </div>
               </div>
-            ) : null}
-          </article>
-        ))}
+
+              <div className="space-y-4 p-5">
+                <p className="text-sm leading-relaxed text-[var(--color-text-primary)]">
+                  {line.reason}
+                </p>
+
+                {line.warnings.length > 0 ? (
+                  <ul className="space-y-2" aria-label={`Warnings for line ${index + 1}`}>
+                    {line.warnings.map((warning) => (
+                      <li
+                        key={warning.code}
+                        className={`flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed ${getWarningClasses(warning.code)}`}
+                      >
+                        <AlertIcon className="mt-0.5 size-3.5 shrink-0" />
+                        <span>
+                          <strong className="font-semibold uppercase tracking-wide">
+                            {warning.code}:{' '}
+                          </strong>
+                          {warning.message}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                {line.topOptions.length > 0 ? (
+                  <div>
+                    <h4 className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                      Top 3 options for this workload
+                    </h4>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {line.topOptions.map((option, optIndex) => {
+                        const isTopPick = optIndex === 0
+                        return (
+                          <div
+                            key={option.modelId}
+                            className={`rounded-lg border p-3.5 text-xs ${
+                              isTopPick
+                                ? 'border-[var(--color-lime-strong)] bg-[var(--color-lime-pale)]'
+                                : 'border-[var(--color-border)] bg-white'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="font-semibold text-[var(--color-text-primary)]">
+                                {option.displayName}
+                              </span>
+                              <span className="tl-badge uppercase">{option.tier}</span>
+                            </div>
+                            <p className="mt-2 text-base font-semibold tabular-nums text-[var(--color-text-primary)]">
+                              {CURRENCY.format(option.estimatedFinalCost)}
+                              <span className="text-[11px] font-normal text-[var(--color-text-secondary)]">
+                                /mo
+                              </span>
+                            </p>
+                            <p className="mt-1 text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
+                              {option.tradeOff}
+                            </p>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </article>
+          )
+        })}
       </div>
 
+      {/* Save, share & email capture (shown strictly AFTER results) */}
       {!sharedReportId && workload && workload.length > 0 ? (
         <section
           aria-labelledby="share-email-heading"
-          className="grid gap-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-5 lg:grid-cols-2"
+          className="tl-card grid gap-6 p-5 sm:p-6 lg:grid-cols-2"
         >
           <div className="space-y-3">
-            <h3 id="share-email-heading" className="text-base font-semibold text-slate-100">
-              Save &amp; share this report
-            </h3>
-            <p className="text-xs text-slate-300">
-              Saves a sanitized snapshot to Postgres (recomputed server-side) with an unguessable
-              URL and dynamic Open Graph preview card.
+            <div className="flex items-center gap-2">
+              <ShareIcon className="size-4 text-[var(--color-text-secondary)]" />
+              <h3
+                id="share-email-heading"
+                className="text-base font-semibold text-[var(--color-text-primary)]"
+              >
+                Save &amp; share this report
+              </h3>
+            </div>
+            <p className="text-xs leading-relaxed text-[var(--color-text-secondary)]">
+              Creates a sanitized snapshot in Postgres (recomputed server-side) with an unguessable
+              URL and a dynamically generated 1200×630 Open Graph PNG preview.
             </p>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => void handleSaveShare()}
                 disabled={savingShare}
-                className="rounded-lg bg-cyan-300 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200"
+                className={shareInfo ? 'tl-btn-secondary' : 'tl-btn-primary'}
               >
-                {savingShare ? 'Saving...' : shareInfo ? 'Report saved' : 'Generate shareable link'}
+                {savingShare ? (
+                  'Saving...'
+                ) : shareInfo ? (
+                  <>
+                    <CheckIcon className="size-3.5 text-[var(--color-lime-ink)]" />
+                    Report saved
+                  </>
+                ) : (
+                  'Generate shareable link'
+                )}
               </button>
               {shareInfo ? (
                 <>
                   <button
                     type="button"
                     onClick={() => void handleCopyShareUrl()}
-                    className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-100 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                    className="tl-btn-secondary"
                   >
-                    {copied ? 'Copied!' : 'Copy link'}
+                    <CopyIcon />
+                    {copyState === 'copied'
+                      ? 'Copied!'
+                      : copyState === 'failed'
+                        ? 'Copy failed — select link'
+                        : 'Copy link'}
                   </button>
                   <a
                     href={shareInfo.sharePath}
-                    className="text-xs font-medium text-cyan-300 underline underline-offset-2 hover:text-cyan-200"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-text-primary)] underline decoration-[var(--color-lime-strong)] decoration-2 underline-offset-4 hover:bg-[var(--color-lime-pale)]"
                   >
                     Open {shareInfo.sharePath}
+                    <ExternalLinkIcon className="size-3" />
                   </a>
                 </>
               ) : null}
             </div>
             {shareError ? (
-              <p role="alert" className="text-xs text-rose-300">
+              <p role="alert" className="text-xs font-medium text-[var(--color-error-text)]">
                 {shareError}
               </p>
             ) : null}
           </div>
 
-          <form onSubmit={(event) => void handleLeadSubmit(event)} className="space-y-3" noValidate>
-            <h3 className="text-base font-semibold text-slate-100">Email me this report</h3>
+          <form
+            onSubmit={(event) => void handleLeadSubmit(event)}
+            className="space-y-3 border-t border-[var(--color-border)] pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
+            noValidate
+          >
+            <div className="flex items-center gap-2">
+              <MailIcon className="size-4 text-[var(--color-text-secondary)]" />
+              <h3 className="text-base font-semibold text-[var(--color-text-primary)]">
+                Email me this report
+              </h3>
+            </div>
             <div className="grid gap-2.5 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label htmlFor="lead-email" className="block text-xs font-medium text-slate-200">
+                <label
+                  htmlFor="lead-email"
+                  className="mb-1 block text-xs font-semibold text-[var(--color-text-primary)]"
+                >
                   Work email
                 </label>
                 <input
@@ -526,11 +665,14 @@ export default function ResultsView({
                   value={leadEmail}
                   onChange={(event) => setLeadEmail(event.target.value)}
                   placeholder="you@company.com"
-                  className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  className="tl-input"
                 />
               </div>
               <div>
-                <label htmlFor="lead-company" className="block text-xs font-medium text-slate-300">
+                <label
+                  htmlFor="lead-company"
+                  className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]"
+                >
                   Company (optional)
                 </label>
                 <input
@@ -538,13 +680,13 @@ export default function ResultsView({
                   type="text"
                   value={leadCompany}
                   onChange={(event) => setLeadCompany(event.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  className="tl-input min-h-[34px] py-1"
                 />
               </div>
               <div>
                 <label
                   htmlFor="lead-spend-band"
-                  className="block text-xs font-medium text-slate-300"
+                  className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]"
                 >
                   Monthly LLM spend (optional)
                 </label>
@@ -552,7 +694,7 @@ export default function ResultsView({
                   id="lead-spend-band"
                   value={leadSpendBand}
                   onChange={(event) => setLeadSpendBand(event.target.value as SpendBand | '')}
-                  className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  className="tl-input min-h-[34px] py-1"
                 >
                   <option value="">Select band</option>
                   <option value="under-1k">Under $1k</option>
@@ -563,7 +705,10 @@ export default function ResultsView({
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="lead-role" className="block text-xs font-medium text-slate-300">
+                <label
+                  htmlFor="lead-role"
+                  className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]"
+                >
                   Role (optional)
                 </label>
                 <input
@@ -572,7 +717,7 @@ export default function ResultsView({
                   value={leadRole}
                   onChange={(event) => setLeadRole(event.target.value)}
                   placeholder="CTO, Staff Engineer, etc."
-                  className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  className="tl-input min-h-[34px] py-1"
                 />
               </div>
               <div aria-hidden="true" className="sr-only">
@@ -587,22 +732,20 @@ export default function ResultsView({
                 />
               </div>
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
               Data notice: report estimates are stored publicly at the unguessable link; email,
               company, and role remain private and are never included in shared URLs or OG images.
             </p>
-            <button
-              type="submit"
-              disabled={leadSubmitting}
-              className="rounded-lg border border-cyan-400/50 bg-cyan-950/60 px-4 py-2 text-sm font-medium text-cyan-200 hover:bg-cyan-900/70 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-            >
+            <button type="submit" disabled={leadSubmitting} className="tl-btn-dark">
               {leadSubmitting ? 'Sending...' : 'Save & email report'}
             </button>
             {leadFeedback ? (
               <p
                 role={leadFeedback.tone === 'error' ? 'alert' : 'status'}
-                className={`text-xs ${
-                  leadFeedback.tone === 'error' ? 'text-rose-300' : 'text-emerald-300'
+                className={`text-xs font-medium ${
+                  leadFeedback.tone === 'error'
+                    ? 'text-[var(--color-error-text)]'
+                    : 'text-[var(--color-success-text)]'
                 }`}
               >
                 {leadFeedback.message}
@@ -612,26 +755,32 @@ export default function ResultsView({
         </section>
       ) : null}
 
-      <section
-        aria-labelledby="assumptions-heading"
-        className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 text-xs text-slate-300"
-      >
-        <h3 id="assumptions-heading" className="text-sm font-semibold text-slate-100">
+      {/* Assumptions & provenance clearly separated from calculated totals */}
+      <section aria-labelledby="assumptions-heading" className="tl-panel p-5">
+        <h3
+          id="assumptions-heading"
+          className="text-sm font-semibold text-[var(--color-text-primary)]"
+        >
           Model assumptions &amp; pricing provenance
         </h3>
-        <ul className="mt-2.5 grid gap-2 sm:grid-cols-2">
+        <ul className="mt-3 grid gap-3 text-xs leading-relaxed text-[var(--color-text-secondary)] sm:grid-cols-2">
           <li>
-            <strong>Lever order:</strong> Model downgrade → Prompt caching → Batch pricing →
-            Small-tier routing → {Math.round(DEFAULT_ENGINE_CONFIG.committedCapacityDiscount * 100)}
-            % Meterline committed discount applied last.
+            <strong className="text-[var(--color-text-primary)]">Lever order:</strong> Model
+            downgrade → Prompt caching → Batch pricing → Small-tier routing →{' '}
+            {Math.round(DEFAULT_ENGINE_CONFIG.committedCapacityDiscount * 100)}% Meterline committed
+            discount applied last.
           </li>
           <li>
-            <strong>Prompt caching:</strong> {Math.round(DEFAULT_ENGINE_CONFIG.cacheHitRate * 100)}%
-            cache hit rate on repeated prefixes (misses pay provider write price where charged).
+            <strong className="text-[var(--color-text-primary)]">Prompt caching:</strong>{' '}
+            {Math.round(DEFAULT_ENGINE_CONFIG.cacheHitRate * 100)}% cache hit rate on repeated
+            prefixes (misses pay provider write price where charged).
           </li>
           <li>
-            <strong>Easy-request routing shares:</strong> Chat{' '}
-            {Math.round(DEFAULT_ENGINE_CONFIG.easyRequestShareByTask.chat * 100)}%, Classification{' '}
+            <strong className="text-[var(--color-text-primary)]">
+              Easy-request routing shares:
+            </strong>{' '}
+            Chat {Math.round(DEFAULT_ENGINE_CONFIG.easyRequestShareByTask.chat * 100)}%,
+            Classification{' '}
             {Math.round(
               DEFAULT_ENGINE_CONFIG.easyRequestShareByTask['classification-extraction'] * 100,
             )}
@@ -641,9 +790,11 @@ export default function ResultsView({
             Code &amp; Agentic 0%.
           </li>
           <li>
-            <strong>DeepSeek peak/off-peak &amp; catalog check:</strong> Peak hours blended at{' '}
-            <code>35/168</code> (~20.8%) UTC weekday hours. Prices checked via search summaries on{' '}
-            <strong>{latestCheckedDate}</strong>; human spot-check pending.
+            <strong className="text-[var(--color-text-primary)]">
+              DeepSeek peak/off-peak &amp; catalog check:
+            </strong>{' '}
+            Peak hours blended at <code>35/168</code> (~20.8%) UTC weekday hours. Prices checked via
+            search summaries on <strong>{latestCheckedDate}</strong>; human spot-check pending.
           </li>
         </ul>
       </section>
