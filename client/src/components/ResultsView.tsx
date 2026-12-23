@@ -27,6 +27,7 @@ import {
 const LeverChart = lazy(() => import('./LeverChart'))
 const DecisionSections = lazy(() => import('./DecisionSections'))
 const FinOpsWorkbench = lazy(() => import('./FinOpsWorkbench'))
+const ResearchLab = lazy(() => import('./ResearchLab'))
 
 interface ResultsViewProps {
   result: EngineResult
@@ -686,6 +687,7 @@ export default function ResultsView({
             result={result}
             restrictToProviders={restrictToProviders}
           />
+          <ResearchLab workload={workload} result={result} />
           <DecisionSections
             workload={workload}
             result={result}

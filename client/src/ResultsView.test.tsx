@@ -70,6 +70,11 @@ describe('ResultsView', () => {
     expect(screen.getByRole('button', { name: /Export JSON/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Copy Markdown/i })).toBeInTheDocument()
     expect(screen.getByText(/Decision-grade engineering report/i)).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: /Research Lab — architecture & paper-backed simulators/i,
+      }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Print \/ Save PDF/i })).toBeInTheDocument()
   })
 
