@@ -91,19 +91,32 @@ export const reportRecordSchema = z
 
 export const spendBandSchema = z.enum(['under-1k', '1k-5k', '5k-25k', '25k-100k', 'over-100k'])
 
+export const leadIntentSchema = z.enum(['report', 'price-alert'])
+
 export const leadInputSchema = z
   .object({
+    email: z.string().trim().email().max(320),
+    company: z.string().trim().min(1).max(160).nullable().optional().default(null),
+    role: z.string().trim().min(1).max(120).nullable().optional().default(null),
+    spendBand: spendBandSchema.nullable().optional().default(null),
+    reportId: reportIdSchema,
+    intent: leadIntentSchema.default('report'),
+    // Honeypot field — real users leave it empty; bots fill it.
+    website: z.string().max(200).optional().default(''),
+  })
+  .strict()
+
+export const leadRecordSchema = z
+  .object({
+    id: reportIdSchema,
     email: z.string().trim().email().max(320),
     company: z.string().trim().min(1).max(160).nullable(),
     role: z.string().trim().min(1).max(120).nullable(),
     spendBand: spendBandSchema.nullable(),
     reportId: reportIdSchema,
-  })
-  .strict()
-
-export const leadRecordSchema = leadInputSchema
-  .extend({
-    id: reportIdSchema,
+    intent: leadIntentSchema,
+    emailStatus: z.enum(['pending', 'sent', 'disabled', 'failed', 'skipped']),
+    emailSentAt: z.coerce.date().nullable(),
     createdAt: z.coerce.date(),
   })
   .strict()
@@ -134,6 +147,7 @@ export const createReportRequestSchema = z
 export const createReportResponseSchema = z
   .object({
     id: reportIdSchema,
+    url: z.string().trim().min(1).max(256),
     sharePath: z.string().trim().min(1).max(128),
     result: engineResultSchema,
   })
@@ -148,32 +162,20 @@ export const publicReportResponseSchema = z
   })
   .strict()
 
-export const emailDeliveryStatusSchema = z.enum(['sent', 'disabled', 'failed'])
+export const emailDeliveryStatusSchema = z.enum(['sent', 'disabled', 'failed', 'skipped'])
 
 export const createLeadResponseSchema = z
   .object({
     leadId: reportIdSchema,
     saved: z.literal(true),
+    duplicate: z.boolean().optional(),
     emailSent: z.boolean(),
     emailStatus: emailDeliveryStatusSchema,
   })
   .strict()
 
-export const intakeRequestSchema = z
-  .object({
-    description: z.string().trim().min(10).max(2000),
-  })
-  .strict()
-
-export const intakeResponseSchema = z
-  .object({
-    lines: workloadLinesSchema,
-    notes: z.array(z.string().trim().min(1).max(300)).max(10),
-    modelUsed: z.string().trim().min(1).max(128),
-  })
-  .strict()
-
 export type SpendBand = z.infer<typeof spendBandSchema>
+export type LeadIntent = z.infer<typeof leadIntentSchema>
 export type ReportRecord = z.infer<typeof reportRecordSchema>
 export type LeadInput = z.infer<typeof leadInputSchema>
 export type LeadRecord = z.infer<typeof leadRecordSchema>
@@ -184,5 +186,3 @@ export type CreateReportResponse = z.infer<typeof createReportResponseSchema>
 export type PublicReportResponse = z.infer<typeof publicReportResponseSchema>
 export type EmailDeliveryStatus = z.infer<typeof emailDeliveryStatusSchema>
 export type CreateLeadResponse = z.infer<typeof createLeadResponseSchema>
-export type IntakeRequest = z.infer<typeof intakeRequestSchema>
-export type IntakeResponse = z.infer<typeof intakeResponseSchema>
