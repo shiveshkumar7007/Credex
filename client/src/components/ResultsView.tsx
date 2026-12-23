@@ -150,7 +150,7 @@ export default function ResultsView({
         ? 'Price-drop alert already registered for this report.'
         : res.data.emailStatus === 'sent'
           ? 'Subscribed and confirmation email sent.'
-          : 'Price-drop alert saved (email delivery disabled until RESEND_API_KEY is configured).',
+          : 'Price-drop alert saved (email delivery is currently disabled on this server).',
     )
   }
 
@@ -201,7 +201,7 @@ export default function ResultsView({
       setLeadFeedback({
         tone: 'ok',
         message:
-          'Request saved with your report. Email sending is disabled on this server (RESEND_API_KEY not configured).',
+          'Request saved with your report. Email sending is disabled on this server; use the share link above.',
       })
     } else {
       setLeadFeedback({
@@ -797,6 +797,11 @@ export default function ResultsView({
             search summaries on <strong>{latestCheckedDate}</strong>; human spot-check pending.
           </li>
         </ul>
+        <p className="mt-3 border-t border-[var(--color-border)] pt-3 text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
+          Model suitability tiers are estimates based on documentation and engineering judgment, not
+          a guarantee of production quality. Validate any recommended alternative against your own
+          evaluation set before migrating live traffic.
+        </p>
       </section>
     </section>
   )
