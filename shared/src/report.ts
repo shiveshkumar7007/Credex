@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { modelIdSchema, workloadLineSchema } from './workload.js'
+import { modelIdSchema, providerSchema, workloadLineSchema } from './workload.js'
 
 export const workloadLinesSchema = z.array(workloadLineSchema).min(1).max(20)
 
@@ -124,9 +124,65 @@ export const rateLimitRecordSchema = z
   })
   .strict()
 
+export const createReportRequestSchema = z
+  .object({
+    workload: workloadLinesSchema,
+    restrictToProviders: z.array(providerSchema).max(6).default([]),
+  })
+  .strict()
+
+export const createReportResponseSchema = z
+  .object({
+    id: reportIdSchema,
+    sharePath: z.string().trim().min(1).max(128),
+    result: engineResultSchema,
+  })
+  .strict()
+
+export const publicReportResponseSchema = z
+  .object({
+    id: reportIdSchema,
+    workload: workloadLinesSchema,
+    result: engineResultSchema,
+    createdAt: z.string().datetime(),
+  })
+  .strict()
+
+export const emailDeliveryStatusSchema = z.enum(['sent', 'disabled', 'failed'])
+
+export const createLeadResponseSchema = z
+  .object({
+    leadId: reportIdSchema,
+    saved: z.literal(true),
+    emailSent: z.boolean(),
+    emailStatus: emailDeliveryStatusSchema,
+  })
+  .strict()
+
+export const intakeRequestSchema = z
+  .object({
+    description: z.string().trim().min(10).max(2000),
+  })
+  .strict()
+
+export const intakeResponseSchema = z
+  .object({
+    lines: workloadLinesSchema,
+    notes: z.array(z.string().trim().min(1).max(300)).max(10),
+    modelUsed: z.string().trim().min(1).max(128),
+  })
+  .strict()
+
 export type SpendBand = z.infer<typeof spendBandSchema>
 export type ReportRecord = z.infer<typeof reportRecordSchema>
 export type LeadInput = z.infer<typeof leadInputSchema>
 export type LeadRecord = z.infer<typeof leadRecordSchema>
 export type LlmSpendInput = z.infer<typeof llmSpendInputSchema>
 export type RateLimitRecord = z.infer<typeof rateLimitRecordSchema>
+export type CreateReportRequest = z.infer<typeof createReportRequestSchema>
+export type CreateReportResponse = z.infer<typeof createReportResponseSchema>
+export type PublicReportResponse = z.infer<typeof publicReportResponseSchema>
+export type EmailDeliveryStatus = z.infer<typeof emailDeliveryStatusSchema>
+export type CreateLeadResponse = z.infer<typeof createLeadResponseSchema>
+export type IntakeRequest = z.infer<typeof intakeRequestSchema>
+export type IntakeResponse = z.infer<typeof intakeResponseSchema>
