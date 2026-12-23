@@ -70,6 +70,21 @@ export type { GatewayComparisonResult, GatewayOptionEstimate } from './engine/ga
 export { buildTokenLifecycleBreakdown, detectContextCliffs } from './engine/cliff-detector.js'
 export type { ContextCliffAlert, TokenLifecycleCostBreakdown } from './engine/cliff-detector.js'
 export { formatReportAsCsv, formatReportAsMarkdown } from './report-export.js'
+export { RESEARCH_CITATIONS } from './research-citations.js'
+export type { ResearchCitation } from './research-citations.js'
+export {
+  analyzeFineTuningPayback,
+  analyzeMultiTurnAndAgenticCost,
+  analyzeRouterVsCascade,
+  analyzeSelfHostingBreakEven,
+} from './research-lab.js'
+export type {
+  FineTuningPaybackResult,
+  MultiTurnAgenticResult,
+  MultiTurnCurvePoint,
+  RouterVsCascadeResult,
+  SelfHostingBreakEvenResult,
+} from './research-lab.js'
 export { simulateCostScenarios } from './engine/scenarios.js'
 export type { ScenarioId, ScenarioLineOutcome, StrategyScenario } from './engine/scenarios.js'
 export { evalRunRequestSchema, evalSampleSchema, runSampleEvaluation } from './engine/evaluation.js'
