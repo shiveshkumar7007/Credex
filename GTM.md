@@ -17,9 +17,11 @@ The trigger moment is **monthly cloud/AI invoice shock or gross-margin review be
 
 ## Specific online communities, newsletters, and lists
 
-- **Communities:** Latent Space Discord, MLOps Community Slack (`#llm-ops`), r/LocalLLaMA, Hacker News ("Show HN"), Hugging Face Discord.
-- **Newsletters:** _Latent Space_, _Ben's Bites_, _Import AI_, _TLDR AI_, _Pragmatic Engineer_ (sponsorships excluded during zero-budget month 1; target editorial/community mentions).
-- **X lists:** AI infrastructure engineers, Applied AI founders, LLM eval/observability builders.
+> Note: Channel URLs and current activity levels below were **not** opened or verified inside this sandbox. Confirm each exists and check self-promotion rules before posting.
+
+- **Communities:** Latent Space Discord (`TODO: verify exists`), MLOps Community Slack `#llm-ops` (`TODO: verify exists`), r/LocalLLaMA (`TODO: verify exists`), Hacker News "Show HN" (`TODO: verify exists`), Hugging Face Discord (`TODO: verify exists`).
+- **Newsletters:** _Latent Space_ (`TODO: verify exists`), _Ben's Bites_ (`TODO: verify exists`), _Import AI_ (`TODO: verify exists`), _TLDR AI_ (`TODO: verify exists`), _Pragmatic Engineer_ (`TODO: verify exists`) — sponsorships excluded during zero-budget month 1; target editorial/community mentions.
+- **X lists:** AI infrastructure engineers (`TODO: verify exists`), Applied AI founders (`TODO: verify exists`), LLM eval/observability builders (`TODO: verify exists`).
 
 ## First 100 users in 30 days with no paid budget
 
