@@ -97,3 +97,30 @@ Checked via search summaries; page text not fetched; owner spot-check pending. M
 - **Mistral (`mistral-large-4-0`, `mistral-small-4-0-26-03`, `ministral-3b-2512`):** All 3 active (older `ministral-3b-2410` retired) — https://docs.mistral.ai/getting-started/models — checked 2026-12-17
 - **DeepSeek (`deepseek-flash`, `deepseek-v4-pro`):** `deepseek-flash` (V4.1 Flash) is active; `deepseek-v4-pro` is flagged `phasing-out` (being phased out / routed toward V4.1-Flash) — https://api-docs.deepseek.com/news — checked 2026-12-17
 - **Groq Hosted Llama (`llama-3.3-70b-versatile`, `meta-llama/llama-4-scout-17b-16e-instruct`, `llama-3.1-8b-instant`):** Flagged `deprecated` on Groq self-serve developer tiers (`llama-4-scout` shutdown 2026-07-17; `llama-3.3-70b-versatile` and `llama-3.1-8b-instant` self-serve shutdown 2026-08-16 in favor of `openai/gpt-oss-120b` / `openai/gpt-oss-20b`, enterprise committed-spend unaffected). Retained and flagged in catalog pending hosted open-weight migration — https://console.groq.com/docs/deprecations — checked 2026-12-17
+
+## Expanded multi-host & specialist providers (checked via search summaries 2026-12-23; `pricingVerified: false` until owner spot-check)
+
+All 11 entries below are kept **excluded from automatic recommendations by default** (`pricingVerified: false`) until directly verified against live official pricing pages. Model creator and hosting provider are tracked separately in `shared/src/catalog-extensions.ts`.
+
+### Together AI (multi-host serverless; US-only endpoint `1.25×` multiplier)
+
+- DeepSeek V4.1 Flash (`deepseek-ai/DeepSeek-V4.1-Flash`, creator: `deepseek`): input $0.30 / output $1.20 / cached read $0.006 per 1M tokens (1M context; US-only `https://us-api.together.ai/v1` applies `1.25×`) — https://www.together.ai/pricing — https://docs.together.ai/docs/serverless-models — checked 2026-12-23 (`TODO: verify`)
+- Qwen 4 Max (`Qwen/Qwen4-Max`, creator: `alibaba`): input $1.50 / output $4.50 / cached read $0.075 per 1M tokens (1M context; US-only `1.25×`) — https://www.together.ai/pricing — https://docs.together.ai/docs/serverless-models — checked 2026-12-23 (`TODO: verify`)
+- Qwen 3.5 9B (`Qwen/Qwen3.5-9B`, creator: `alibaba`): input $0.17 / output $0.25 per 1M tokens (256K context; US-only `1.25×`) — https://www.together.ai/pricing — https://docs.together.ai/docs/serverless-models — checked 2026-12-23 (`TODO: verify`)
+
+### Fireworks AI (multi-host serverless; Priority/Spot tiers & US regional `1.5×` multiplier)
+
+- DeepSeek V4.1 Flash (`accounts/fireworks/models/deepseek-v4-1-flash`, creator: `deepseek`): standard input $0.30 / output $1.20 / cached read $0.006 per 1M tokens (Priority `$0.375/$1.50`, Spot `$0.15/$0.60`, US regional `$0.45/$1.80` = `1.5×`; 1M context) — https://fireworks.ai/pricing — https://docs.fireworks.ai/guides/quotas_usage/pricing — checked 2026-12-23 (`TODO: verify`)
+
+### xAI (Grok 4 family; 20% Batch discount; long-context doubles at `>=200K` input tokens)
+
+- Grok 4.7 (`grok-4.7`): input $2.00 / output $6.00 / cached read $0.50 / batch 20% off / long-context `>=200K` `$4.00/$12.00` (500K context) — https://docs.x.ai/docs/models — checked 2026-12-23 (`TODO: verify`)
+- Grok 4.5 (`grok-4.5`): input $2.00 / output $6.00 / cached read $0.30 / batch 20% off / long-context `>=200K` `$4.00/$12.00` (500K context) — https://docs.x.ai/docs/models — checked 2026-12-23 (`TODO: verify`)
+- Grok 4.3 (`grok-4.3`): input $1.25 / output $2.50 / cached read $0.20 / batch 20% off / long-context `>=200K` `$2.50/$5.00` (1M context) — https://docs.x.ai/docs/models — checked 2026-12-23 (`TODO: verify`)
+
+### Cohere (generative + input-only embedding/reranking models)
+
+- Command A (`command-a-03-2025`): input $2.50 / output $10.00 per 1M tokens (256K context; caching/batch `TODO: verify`) — https://cohere.com/pricing — checked 2026-12-23 (`TODO: verify`)
+- Command R (`command-r-08-2024`): input $0.15 / output $0.60 per 1M tokens (128K context; caching/batch `TODO: verify`) — https://cohere.com/pricing — checked 2026-12-23 (`TODO: verify`)
+- Embed 5 Fast (`embed-5-fast`, input-only embedding): $0.08 per 1M input tokens (output not billed) — https://cohere.com/pricing — checked 2026-12-23 (`TODO: verify`)
+- Rerank 5 Fast (`rerank-5-fast`, input-only reranking): $0.02 per 1M billed input tokens (output not billed) — https://cohere.com/pricing — checked 2026-12-23 (`TODO: verify`)

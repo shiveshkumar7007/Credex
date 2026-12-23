@@ -62,10 +62,19 @@ All cost-engine defaults are defined in [`shared/src/engine/config.ts`](../share
 ## 8. Provider restriction (`restrictToProviders`)
 
 - **Code files:** [`shared/src/engine/config.ts`](../shared/src/engine/config.ts), [`shared/src/engine/downgrade.ts`](../shared/src/engine/downgrade.ts), [`shared/src/engine/routing.ts`](../shared/src/engine/routing.ts), [`shared/src/engine/engine.ts`](../shared/src/engine/engine.ts).
-- **Default:** `[]` (all 6 priced providers evaluated).
+- **Default:** `[]` (all priced providers evaluated — currently 10 catalog providers: 6 core + Together AI, Fireworks AI, xAI, and Cohere, with unverified entries excluded by default).
 - **Reasoning:** Restricts candidate selection, routing targets, and top options to approved providers (while still keeping the workload's existing model allowed so the line can always be evaluated without forcing an unrequested vendor switch).
 
 ## 9. Date-aware future pricing (`scheduledChanges` and `asOfDate`)
 
 - **Code files:** [`shared/src/pricing.ts`](../shared/src/pricing.ts), [`shared/src/engine/config.ts`](../shared/src/engine/config.ts), [`shared/src/engine/current-cost.ts`](../shared/src/engine/current-cost.ts).
-- **Rule:** Announced future-dated rate changes (such as Google Gemini 4 Carbon and Hydrogen `1.25x` cache write pricing effective `2027-01-12`) are stored in `scheduledChanges` and applied by `resolveActiveModelRates` **only** when `effectiveDate >= change.effectiveOn`. Prior to `2027-01-12`, Gemini 4 cache writes remain `null`. Tests may pass `EngineConfig.asOfDate` (`YYYY-MM-DD`) explicitly for deterministic checks.
+- **Rule:** Announced future-dated rate changes (such as Google Gemini 4 Carbon and Hydrogen `1.25x` cache write pricing effective `2027-01-12`) are stored in `scheduledChanges` and applied by `resolveActiveModelRates` **only** when `effectiveDate >= change.effectiveOn`. Prior to `2027-01-12`, Gemini 4 cache writes remain `null`. Models with `effectiveFrom > asOfDate` or `effectiveUntil < asOfDate` are excluded from recommendations. Tests may pass `EngineConfig.asOfDate` (`YYYY-MM-DD`) explicitly for deterministic checks.
+
+## 10. Advanced constraints, regional multipliers, scenarios, and forecasts
+
+- **Code files:** [`shared/src/catalog-extensions.ts`](../shared/src/catalog-extensions.ts), [`shared/src/suitability.ts`](../shared/src/suitability.ts), [`shared/src/engine/scenarios.ts`](../shared/src/engine/scenarios.ts), [`shared/src/engine/forecast.ts`](../shared/src/engine/forecast.ts), [`shared/src/engine/evaluation.ts`](../shared/src/engine/evaluation.ts), [`shared/src/decision-report.ts`](../shared/src/decision-report.ts).
+- **Regional multipliers:** Applied strictly when `line.dataResidency` matches a deployment's multiplier (`us-only` `1.25×` on Together AI, `1.5×` on Fireworks AI).
+- **Cache hit rate override:** `line.cacheHitRateOverride` overrides the `80%` default independently of `repeatedPrefixShare` in both caching and batch overlap math.
+- **Hard constraints & Pareto:** Embedding/reranking models are strictly isolated from generative tasks; context window, structured output, function calling, reasoning, streaming, multimodal, and residency requirements filter out incompatible candidates before ranking. Pareto-optimal candidates are non-dominated on `(finalCost, qualityTier, latencyClass)`.
+- **Forecasts & theoretical levers:** 3/6/12-month forecasts default to `8%/mo` request growth with `+20%` conservative and `-10%` optimistic scenario bands (NOT statistical ML predictions). Theoretical ideas (prompt/context compression) carry `$0` calculated savings and are never summed into headlines.
+- **Optional sample evaluation:** Strictly disabled unless `userConsent: true` and an explicit provider client is configured; never sends user data externally without consent.
