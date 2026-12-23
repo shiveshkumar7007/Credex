@@ -1,4 +1,4 @@
-import type { EmailDeliveryStatus, PublicReportResponse } from '@credex/shared'
+import type { EmailDeliveryStatus, LeadIntent, PublicReportResponse } from '@credex/shared'
 
 const CURRENCY = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -26,6 +26,7 @@ export function createEmailService(options: EmailServiceOptions = {}) {
     async sendReportEmail(input: {
       to: string
       report: PublicReportResponse
+      intent?: LeadIntent | undefined
     }): Promise<EmailSendResult> {
       const apiKey = (options.apiKey ?? process.env.RESEND_API_KEY)?.trim()
       if (!apiKey) {
@@ -33,7 +34,7 @@ export function createEmailService(options: EmailServiceOptions = {}) {
       }
 
       const from =
-        (options.fromEmail ?? process.env.RESEND_FROM_EMAIL)?.trim() ||
+        (options.fromEmail ?? process.env.EMAIL_FROM ?? process.env.RESEND_FROM_EMAIL)?.trim() ||
         'TokenLedger <onboarding@resend.dev>'
       const baseUrl = (options.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? '').replace(
         /\/+$/,
@@ -43,18 +44,32 @@ export function createEmailService(options: EmailServiceOptions = {}) {
       const savings = CURRENCY.format(input.report.result.totals.monthlySavings)
       const current = CURRENCY.format(input.report.result.totals.currentMonthly)
       const optimised = CURRENCY.format(input.report.result.totals.optimisedMonthly)
+      const isAlert = input.intent === 'price-alert'
 
-      const textBody = [
-        'Your TokenLedger LLM Cost Optimizer report is ready.',
-        '',
-        `Current monthly spend: ${current}`,
-        `Optimised monthly spend: ${optimised}`,
-        `Estimated monthly savings: ${savings}`,
-        '',
-        `View and share report: ${shareUrl}`,
-        '',
-        'Estimates are deterministic from our documented pricing catalog and assumptions.',
-      ].join('\n')
+      const subject = isAlert
+        ? 'You are subscribed to TokenLedger price-drop alerts'
+        : `Your TokenLedger savings report (${savings}/mo estimated)`
+
+      const textBody = isAlert
+        ? [
+            'We recorded your price-drop alert request for your TokenLedger stack.',
+            '',
+            `Saved snapshot: ${shareUrl}`,
+            `Current monthly estimate: ${current}`,
+            '',
+            'Note: In sandbox mode Resend delivers only to the account owner until a custom domain is verified.',
+          ].join('\n')
+        : [
+            'Your TokenLedger LLM Cost Optimizer report is ready.',
+            '',
+            `Current monthly spend: ${current}`,
+            `Optimised monthly spend: ${optimised}`,
+            `Estimated monthly savings: ${savings}`,
+            '',
+            `View and share report: ${shareUrl}`,
+            '',
+            'Estimates are deterministic from our documented pricing catalog and assumptions.',
+          ].join('\n')
 
       try {
         const response = await fetchImpl('https://api.resend.com/emails', {
@@ -66,7 +81,7 @@ export function createEmailService(options: EmailServiceOptions = {}) {
           body: JSON.stringify({
             from,
             to: [input.to],
-            subject: `Your TokenLedger savings report (${savings}/mo estimated)`,
+            subject,
             text: textBody,
           }),
           signal: AbortSignal.timeout(5_000),

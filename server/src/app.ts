@@ -9,28 +9,32 @@ import {
   type CreateReportResponse,
   type DbHealthResponse,
   type HealthResponse,
+  type LeadIntent,
   type PublicReportResponse,
 } from '@credex/shared'
+import compression from 'compression'
 import express, { type Express, type NextFunction, type Request, type Response } from 'express'
+import { nanoid } from 'nanoid'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { connectToDatabase, pingDatabase } from './database.js'
+import { consumeRateLimit, type SqlQueryExecutor } from './db/rate-limit.js'
 import { createReportStore, type ReportStore } from './db/reports.js'
 import { createEmailService } from './services/email.js'
-import { createIntakeService, type IntakeOutcome } from './services/intake.js'
+import { createIntakeService, hashClientIp, type IntakeOutcome } from './services/intake.js'
+import { renderFallbackOgPng, renderReportOgPng } from './services/og-png.js'
 import { escapeXml, formatReportShareMeta, renderReportOgSvg } from './services/og.js'
 
 export interface AppDependencies {
   pingDatabase?: (() => Promise<void>) | undefined
   clientDistPath?: string | undefined
   reportStore?: ReportStore | undefined
+  rateLimitExecutor?: SqlQueryExecutor | undefined
+  rateLimitSalt?: string | undefined
   intakeService?:
     | {
-        extractWorkload: (input: {
-          description: string
-          clientIp: string
-        }) => Promise<IntakeOutcome>
+        extractWorkload: (input: { text: string; clientIp: string }) => Promise<IntakeOutcome>
       }
     | undefined
   emailService?:
@@ -38,9 +42,12 @@ export interface AppDependencies {
         sendReportEmail: (input: {
           to: string
           report: PublicReportResponse
-        }) => Promise<{ sent: boolean; status: 'sent' | 'disabled' | 'failed' }>
+          intent?: LeadIntent | undefined
+        }) => Promise<{ sent: boolean; status: 'sent' | 'disabled' | 'failed' | 'skipped' }>
       }
     | undefined
+  renderOgPng?: ((report: PublicReportResponse) => Promise<Buffer>) | undefined
+  renderFallbackPng?: (() => Promise<Buffer>) | undefined
 }
 
 const defaultClientDistPath = fileURLToPath(new URL('../../client/dist/', import.meta.url))
@@ -72,7 +79,13 @@ function getPublicBaseUrl(request: Request): string {
 
 function injectReportMetaTags(
   htmlTemplate: string,
-  meta: { title: string; description: string; imageUrl: string; pageUrl: string },
+  meta: {
+    title: string
+    description: string
+    imageUrl: string
+    pageUrl: string
+    noindex?: boolean
+  },
 ): string {
   const escapedTitle = escapeXml(meta.title)
   const escapedDescription = escapeXml(meta.description)
@@ -80,6 +93,7 @@ function injectReportMetaTags(
   const escapedPageUrl = escapeXml(meta.pageUrl)
 
   const injectedTags = [
+    ...(meta.noindex ? ['<meta name="robots" content="noindex" />'] : []),
     `<meta property="og:type" content="website" />`,
     `<meta property="og:title" content="${escapedTitle}" />`,
     `<meta property="og:description" content="${escapedDescription}" />`,
@@ -121,12 +135,33 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   const clientDistPath = dependencies.clientDistPath ?? defaultClientDistPath
   const indexHtmlPath = path.join(clientDistPath, 'index.html')
   const emailService = dependencies.emailService ?? createEmailService()
+  const ogPngRenderer = dependencies.renderOgPng ?? renderReportOgPng
+  const fallbackPngRenderer = dependencies.renderFallbackPng ?? renderFallbackOgPng
 
   const resolveReportStore = (): ReportStore => dependencies.reportStore ?? getDefaultReportStore()
 
   const resolveIntakeService = () => dependencies.intakeService ?? getDefaultIntakeService()
 
+  const checkEndpointRateLimit = async (
+    request: Request,
+    bucket: 'reports' | 'leads',
+    limit: number,
+  ): Promise<{ allowed: boolean; retryAfterSeconds: number }> => {
+    const executor = dependencies.rateLimitExecutor
+    if (!executor) {
+      return { allowed: true, retryAfterSeconds: 0 }
+    }
+    const ipHash = hashClientIp(getClientIp(request), dependencies.rateLimitSalt)
+    const result = await consumeRateLimit(executor, {
+      key: `${bucket}:${ipHash}`,
+      limit,
+      windowSeconds: 3600,
+    })
+    return { allowed: result.allowed, retryAfterSeconds: result.retryAfterSeconds }
+  }
+
   app.set('trust proxy', 1)
+  app.use(compression())
 
   app.use((_request, response, next) => {
     response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -155,19 +190,28 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     }
   })
 
+  app.get('/api/config', (_request, response) => {
+    const bookingUrl = process.env.BOOKING_URL?.trim() || null
+    response.status(200).json({
+      aiEnabled: process.env.AI_ENABLED?.trim().toLowerCase() === 'true',
+      bookingUrl,
+    })
+  })
+
   app.post('/api/intake', async (request, response) => {
     const parsed = intakeRequestSchema.safeParse(request.body)
     if (!parsed.success) {
       response.status(400).json({
-        error: 'Describe your workload in 10 to 2,000 characters.',
-        issues: parsed.error.issues,
+        ok: false,
+        reason: 'invalid-input',
+        message: 'Describe your workload in 10 to 1,000 characters.',
       })
       return
     }
 
     try {
       const outcome = await resolveIntakeService().extractWorkload({
-        description: parsed.data.description,
+        text: parsed.data.text,
         clientIp: getClientIp(request),
       })
 
@@ -176,19 +220,21 @@ export function createApp(dependencies: AppDependencies = {}): Express {
           response.setHeader('Retry-After', String(outcome.retryAfterSeconds))
         }
         response.status(outcome.status).json({
-          error: outcome.message,
+          ok: false,
           reason: outcome.reason,
+          message: outcome.message,
         })
         return
       }
 
-      response.status(200).json(outcome.data)
+      response.status(200).json(outcome)
     } catch (error: unknown) {
       const errorName = error instanceof Error ? error.name : 'UnknownError'
       console.error(`Intake request failed (${errorName}).`)
       response.status(503).json({
-        error: 'AI intake is temporarily unavailable. Enter your workloads manually below.',
+        ok: false,
         reason: 'upstream-error',
+        message: 'AI intake is temporarily unavailable. Use the manual form below.',
       })
     }
   })
@@ -204,8 +250,21 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     }
 
     try {
+      const limit = await checkEndpointRateLimit(request, 'reports', 30)
+      if (!limit.allowed) {
+        response.setHeader('Retry-After', String(limit.retryAfterSeconds))
+        response.status(429).json({ error: 'Too many report saves. Please try again later.' })
+        return
+      }
+
       const saved = await resolveReportStore().createReport(parsed.data)
-      const body: CreateReportResponse = saved
+      const url = `${getPublicBaseUrl(request)}${saved.sharePath}`
+      const body: CreateReportResponse = {
+        id: saved.id,
+        url,
+        sharePath: saved.sharePath,
+        result: saved.result,
+      }
       response.status(201).json(body)
     } catch (error: unknown) {
       if (error instanceof UnknownModelError || error instanceof ProviderModelMismatchError) {
@@ -254,12 +313,46 @@ export function createApp(dependencies: AppDependencies = {}): Express {
       }
       const svg = renderReportOgSvg(report)
       response.setHeader('Content-Type', 'image/svg+xml; charset=utf-8')
-      response.setHeader('Cache-Control', 'public, max-age=300')
+      response.setHeader('Cache-Control', 'public, max-age=3600')
       response.status(200).send(svg)
     } catch (error: unknown) {
       const errorName = error instanceof Error ? error.name : 'UnknownError'
-      console.error(`Report OG render failed (${errorName}).`)
+      console.error(`Report OG SVG render failed (${errorName}).`)
       response.status(503).json({ error: 'Unable to render report preview right now.' })
+    }
+  })
+
+  app.get('/og/:id.png', async (request, response) => {
+    const idParam = reportIdSchema.safeParse(request.params.id)
+    response.setHeader('Cache-Control', 'public, max-age=3600')
+
+    try {
+      if (!idParam.success) {
+        const fallback = await fallbackPngRenderer()
+        response.setHeader('Content-Type', 'image/png')
+        response.status(404).send(fallback)
+        return
+      }
+      const report = await resolveReportStore().getReportById(idParam.data)
+      if (!report) {
+        const fallback = await fallbackPngRenderer()
+        response.setHeader('Content-Type', 'image/png')
+        response.status(404).send(fallback)
+        return
+      }
+      const png = await ogPngRenderer(report)
+      response.setHeader('Content-Type', 'image/png')
+      response.status(200).send(png)
+    } catch (error: unknown) {
+      const errorName = error instanceof Error ? error.name : 'UnknownError'
+      console.error(`Report OG PNG render failed (${errorName}).`)
+      try {
+        const fallback = await fallbackPngRenderer()
+        response.setHeader('Content-Type', 'image/png')
+        response.status(200).send(fallback)
+      } catch {
+        response.status(503).json({ error: 'Unable to render OG image right now.' })
+      }
     }
   })
 
@@ -273,7 +366,26 @@ export function createApp(dependencies: AppDependencies = {}): Express {
       return
     }
 
+    // Honeypot triggered — return fake success without persisting or sending email.
+    if (parsed.data.website && parsed.data.website.trim().length > 0) {
+      const fakeBody: CreateLeadResponse = {
+        leadId: nanoid(21),
+        saved: true,
+        emailSent: false,
+        emailStatus: 'skipped',
+      }
+      response.status(201).json(fakeBody)
+      return
+    }
+
     try {
+      const limit = await checkEndpointRateLimit(request, 'leads', 20)
+      if (!limit.allowed) {
+        response.setHeader('Retry-After', String(limit.retryAfterSeconds))
+        response.status(429).json({ error: 'Too many submissions. Please try again later.' })
+        return
+      }
+
       const store = resolveReportStore()
       const report = await store.getReportById(parsed.data.reportId)
       if (!report) {
@@ -287,14 +399,33 @@ export function createApp(dependencies: AppDependencies = {}): Express {
         return
       }
 
+      if (savedLead.duplicate) {
+        const dupBody: CreateLeadResponse = {
+          leadId: savedLead.id,
+          saved: true,
+          duplicate: true,
+          emailSent: false,
+          emailStatus: 'skipped',
+        }
+        response.status(200).json(dupBody)
+        return
+      }
+
       const emailResult = await emailService.sendReportEmail({
         to: parsed.data.email,
         report,
+        intent: parsed.data.intent,
       })
+      await store.updateLeadEmailStatus(
+        savedLead.id,
+        emailResult.status,
+        emailResult.sent ? new Date() : null,
+      )
 
       const body: CreateLeadResponse = {
         leadId: savedLead.id,
         saved: true,
+        duplicate: false,
         emailSent: emailResult.sent,
         emailStatus: emailResult.status,
       }
@@ -310,6 +441,14 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     response.status(404).json({ error: 'Not found' })
   })
 
+  // Long-term cache for Vite hashed assets under /assets/.
+  app.use(
+    '/assets',
+    express.static(path.join(clientDistPath, 'assets'), {
+      immutable: true,
+      maxAge: '1y',
+    }),
+  )
   app.use(express.static(clientDistPath))
 
   app.get('/r/:id', async (request, response, next) => {
@@ -318,11 +457,19 @@ export function createApp(dependencies: AppDependencies = {}): Express {
       return
     }
 
+    const baseUrl = getPublicBaseUrl(request)
     const idParam = reportIdSchema.safeParse(request.params.id)
     if (!idParam.success) {
-      response.status(404).sendFile(indexHtmlPath, (error) => {
-        if (error) next(error)
+      const htmlTemplate = fs.readFileSync(indexHtmlPath, 'utf8')
+      const html = injectReportMetaTags(htmlTemplate, {
+        title: 'Report not found | TokenLedger',
+        description: 'This TokenLedger cost report could not be found.',
+        imageUrl: `${baseUrl}/favicon.svg`,
+        pageUrl: `${baseUrl}/r/not-found`,
+        noindex: true,
       })
+      response.setHeader('Content-Type', 'text/html; charset=utf-8')
+      response.status(404).send(html)
       return
     }
 
@@ -333,8 +480,9 @@ export function createApp(dependencies: AppDependencies = {}): Express {
         const html = injectReportMetaTags(htmlTemplate, {
           title: 'Report not found | TokenLedger',
           description: 'This TokenLedger cost report could not be found.',
-          imageUrl: `${getPublicBaseUrl(request)}/favicon.svg`,
-          pageUrl: `${getPublicBaseUrl(request)}/r/${idParam.data}`,
+          imageUrl: `${baseUrl}/favicon.svg`,
+          pageUrl: `${baseUrl}/r/${idParam.data}`,
+          noindex: true,
         })
         response.setHeader('Content-Type', 'text/html; charset=utf-8')
         response.status(404).send(html)
@@ -342,12 +490,11 @@ export function createApp(dependencies: AppDependencies = {}): Express {
       }
 
       const htmlTemplate = fs.readFileSync(indexHtmlPath, 'utf8')
-      const baseUrl = getPublicBaseUrl(request)
       const meta = formatReportShareMeta(report)
       const html = injectReportMetaTags(htmlTemplate, {
         title: meta.title,
         description: meta.description,
-        imageUrl: `${baseUrl}/api/reports/${report.id}/og.svg`,
+        imageUrl: `${baseUrl}/og/${report.id}.png`,
         pageUrl: `${baseUrl}/r/${report.id}`,
       })
       response.setHeader('Content-Type', 'text/html; charset=utf-8')

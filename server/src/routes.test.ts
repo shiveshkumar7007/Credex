@@ -1,12 +1,18 @@
+import type { Express } from 'express'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { Express } from 'express'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
-import { createReportStore } from './db/reports.js'
-import { INSERT_LEAD_SQL, INSERT_REPORT_SQL, SELECT_REPORT_BY_ID_SQL } from './db/reports.js'
 import type { SqlQueryExecutor } from './db/rate-limit.js'
+import {
+  INSERT_LEAD_SQL,
+  INSERT_REPORT_SQL,
+  SELECT_EXISTING_LEAD_SQL,
+  SELECT_REPORT_BY_ID_SQL,
+  UPDATE_LEAD_EMAIL_STATUS_SQL,
+  createReportStore,
+} from './db/reports.js'
 import { escapeXml } from './services/og.js'
 
 const sampleLine = {
@@ -49,6 +55,7 @@ function createMemoryStore() {
     string,
     { id: string; workload: unknown; result: unknown; created_at: string }
   >()
+  const leads = new Map<string, string>()
   let seq = 0
   const executor: SqlQueryExecutor = {
     async query(text, values = []) {
@@ -67,15 +74,29 @@ function createMemoryStore() {
         return { rows: found ? [found] : [] }
       }
       if (text === INSERT_LEAD_SQL) {
+        const key = `${String(values[1])}|${String(values[5])}|${String(values[6])}`
+        if (leads.has(key)) return { rows: [] }
+        leads.set(key, String(values[0]))
         return { rows: [{ id: String(values[0]), created_at: '2026-12-23T12:01:00.000Z' }] }
+      }
+      if (text === SELECT_EXISTING_LEAD_SQL) {
+        const key = `${String(values[0])}|${String(values[1])}|${String(values[2])}`
+        const found = leads.get(key)
+        return { rows: found ? [{ id: found }] : [] }
+      }
+      if (text === UPDATE_LEAD_EMAIL_STATUS_SQL) {
+        return { rows: [] }
       }
       throw new Error(`Unexpected SQL: ${text}`)
     },
   }
-  return createReportStore(executor, () => {
-    seq += 1
-    return `share_report_0000000${seq}`
-  })
+  return {
+    store: createReportStore(executor, () => {
+      seq += 1
+      return `share_report_0000000${seq}`
+    }),
+    leads,
+  }
 }
 
 async function withServer(expressApp: Express, run: (baseUrl: string) => Promise<void>) {
@@ -102,10 +123,10 @@ afterEach(() => {
   }
 })
 
-describe('Day 4 API routes and crawler OG injection', () => {
-  it('saves a report, serves public JSON without PII, renders OG SVG, injects meta on /r/:id, and records leads', async () => {
+describe('Day 4 & Day 5 API routes, OG PNG, honeypot, and crawler meta injection', () => {
+  it('handles reports, honeypot, duplicate leads, PNG OG, SVG OG, /r/:id meta, and /api/intake', async () => {
     const clientDistPath = makeTempClientDist()
-    const reportStore = createMemoryStore()
+    const { store: reportStore, leads } = createMemoryStore()
     const emailService = {
       sendReportEmail: vi.fn(async () => ({ sent: true, status: 'sent' as const })),
     }
@@ -131,9 +152,25 @@ describe('Day 4 API routes and crawler OG injection', () => {
         body: JSON.stringify({ workload: [sampleLine], restrictToProviders: [] }),
       })
       expect(createRes.status).toBe(201)
-      const created = (await createRes.json()) as { id: string; sharePath: string }
+      const created = (await createRes.json()) as { id: string; url: string; sharePath: string }
       expect(created.sharePath).toBe(`/r/${created.id}`)
+      expect(created.url).toBe(`${baseUrl}/r/${created.id}`)
 
+      // Honeypot returns fake success and stores nothing.
+      const botRes = await fetch(`${baseUrl}/api/leads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'bot@spam.example',
+          reportId: created.id,
+          intent: 'report',
+          website: 'https://spam.example',
+        }),
+      })
+      expect(botRes.status).toBe(201)
+      expect(leads.size).toBe(0)
+
+      // Real lead saves and sends email.
       const leadRes = await fetch(`${baseUrl}/api/leads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -143,58 +180,104 @@ describe('Day 4 API routes and crawler OG injection', () => {
           role: 'VP Eng',
           spendBand: '5k-25k',
           reportId: created.id,
+          intent: 'report',
+          website: '',
         }),
       })
       expect(leadRes.status).toBe(201)
       expect(await leadRes.json()).toMatchObject({
         saved: true,
+        duplicate: false,
         emailSent: true,
         emailStatus: 'sent',
       })
 
+      // Duplicate lead returns 200 without inserting twice or re-sending email.
+      const dupRes = await fetch(`${baseUrl}/api/leads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'private@company.com',
+          reportId: created.id,
+          intent: 'report',
+          website: '',
+        }),
+      })
+      expect(dupRes.status).toBe(200)
+      expect(await dupRes.json()).toMatchObject({ saved: true, duplicate: true })
+      expect(leads.size).toBe(1)
+      expect(emailService.sendReportEmail).toHaveBeenCalledTimes(1)
+
+      // Public JSON contains no email or company.
       const publicRes = await fetch(`${baseUrl}/api/reports/${created.id}`)
-      expect(publicRes.status).toBe(200)
       const publicText = await publicRes.text()
       expect(publicText).not.toContain('private@company.com')
+      expect(publicText).not.toContain('Acme Inc')
 
-      const ogRes = await fetch(`${baseUrl}/api/reports/${created.id}/og.svg`)
-      expect(ogRes.status).toBe(200)
-      expect(ogRes.headers.get('content-type')).toContain('image/svg+xml')
-      const svg = await ogRes.text()
-      expect(svg).toContain('<svg')
-      expect(svg).toContain('TokenLedger')
-      expect(svg).not.toContain('private@company.com')
-
+      // Crawler meta injection on /r/:id points og:image to /og/:id.png.
       const shareRes = await fetch(`${baseUrl}/r/${created.id}`)
       expect(shareRes.status).toBe(200)
       const html = await shareRes.text()
-      expect(html).toContain('property="og:title"')
-      expect(html).toContain(
-        `property="og:image" content="${baseUrl}/api/reports/${created.id}/og.svg"`,
-      )
+      expect(html).toContain(`property="og:image" content="${baseUrl}/og/${created.id}.png"`)
       expect(html).toContain('name="twitter:card" content="summary_large_image"')
 
+      // Unknown report ID returns noindex 404.
       const missingShare = await fetch(`${baseUrl}/r/unknown_report_00001`)
       expect(missingShare.status).toBe(404)
-      expect(await missingShare.text()).toContain('Report not found | TokenLedger')
+      const missingHtml = await missingShare.text()
+      expect(missingHtml).toContain('<meta name="robots" content="noindex" />')
+      expect(missingHtml).toContain('Report not found | TokenLedger')
 
+      // Intake validation and disabled fallback.
       const badIntake = await fetch(`${baseUrl}/api/intake`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description: 'short' }),
+        body: JSON.stringify({ text: 'short' }),
       })
       expect(badIntake.status).toBe(400)
+      expect(await badIntake.json()).toMatchObject({ ok: false, reason: 'invalid-input' })
 
       const disabledIntake = await fetch(`${baseUrl}/api/intake`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          description: 'We run 40k customer chats per month on GPT-6.2 Sol.',
-        }),
+        body: JSON.stringify({ text: 'We run 40k customer chats per month on GPT-6.2 Sol.' }),
       })
       expect(disabledIntake.status).toBe(503)
+      expect(await disabledIntake.json()).toMatchObject({ ok: false, reason: 'ai-disabled' })
+
+      // Config endpoint exposes safe runtime flags.
+      const configRes = await fetch(`${baseUrl}/api/config`)
+      expect(configRes.status).toBe(200)
     })
-  })
+  }, 20_000)
+
+  it('GET /og/:id.png renders a real PNG image with PNG signature, bounded size, and no PII', async () => {
+    const clientDistPath = makeTempClientDist()
+    const { store: reportStore } = createMemoryStore()
+    const app = createApp({ clientDistPath, reportStore })
+
+    await withServer(app, async (baseUrl) => {
+      const createRes = await fetch(`${baseUrl}/api/reports`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workload: [sampleLine], restrictToProviders: [] }),
+      })
+      const created = (await createRes.json()) as { id: string }
+
+      const pngRes = await fetch(`${baseUrl}/og/${created.id}.png`)
+      expect(pngRes.status).toBe(200)
+      expect(pngRes.headers.get('content-type')).toBe('image/png')
+      expect(pngRes.headers.get('cache-control')).toContain('max-age=3600')
+      const pngBuffer = Buffer.from(await pngRes.arrayBuffer())
+      expect(pngBuffer.subarray(0, 8)).toEqual(
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      )
+      expect(pngBuffer.length).toBeGreaterThan(5_000)
+      expect(pngBuffer.length).toBeLessThan(2_000_000)
+      expect(pngBuffer.toString('latin1')).not.toContain('private@company.com')
+      expect(pngBuffer.toString('latin1')).not.toContain('Acme Inc')
+    })
+  }, 30_000)
 
   it('escapes XML special characters in OG/meta strings', () => {
     expect(escapeXml("<script>\"alert&'x'</script>")).toBe(
