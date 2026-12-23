@@ -1,14 +1,14 @@
 # TokenLedger — LLM Cost Optimizer
 
-TokenLedger (built in the `Credex` repository for the Meterline LLM Cost Optimizer take-home) is an early-stage, free LLM cost optimizer for engineering teams that want to understand and compare their model spend. The current build includes a 6-provider / 21-model pricing and quality-tier catalog (with lifecycle status flags and unverified entries excluded from recommendations), a deterministic 5-lever cost engine in `/shared`, an accessible React workload form (with optional plain-English AI intake) and results page with a lazy-loaded lever chart, server-side report saving and shareable `/r/:id` URLs with Express-injected Open Graph tags and dynamic SVG preview cards, lead capture with optional Resend email delivery, independent hand-check fixtures, and a hardened Express + Neon Postgres (Drizzle ORM) backend.
+TokenLedger (built in the `Credex` repository for the Meterline LLM Cost Optimizer take-home) is a free, deterministic LLM API cost optimizer for engineering teams spending meaningfully on foundation models. It combines a 6-provider / 21-model pricing and quality-tier catalog, a pure 5-lever TypeScript cost engine in `/shared`, an accessible React workload form (plus optional plain-English AI intake behind a review table), shareable `/r/:id` reports with Express-injected Open Graph meta tags and dynamic PNG previews (`/og/:id.png`), lead/price-alert capture with optional Resend email delivery, and a hardened Express + Neon Postgres (Drizzle ORM) backend.
 
-See [docs/assumptions.md](./docs/assumptions.md) for all default engine modeling assumptions, and [ARCHITECTURE.md](./ARCHITECTURE.md) for the lever order and system design.
+See [docs/assumptions.md](./docs/assumptions.md) for all default engine modeling assumptions and [ARCHITECTURE.md](./ARCHITECTURE.md) for the lever order, abuse limits, and system design.
 
-This project is built with an AI coding agent. Shivesh owns, reviews, and directs the work; AI-generated code and documentation are disclosed and must be verified by the owner.
+This project is built with an AI coding agent. Shivesh owns, reviews, and directs the work; AI-generated code and documentation are disclosed honestly and must be verified by the owner.
 
 ## Quick start
 
-Requirements: Node.js 22.12 or newer, npm, and a Neon/PostgreSQL connection string for running the server.
+Requirements: **Node.js 22.22.0** (matching `.nvmrc`, `.github/workflows/ci.yml`, and `render.yaml`; minimum `>=22.13.0`), npm, and a Neon/PostgreSQL connection string for persistence.
 
 1. Install dependencies from the repository root:
 
@@ -16,58 +16,53 @@ Requirements: Node.js 22.12 or newer, npm, and a Neon/PostgreSQL connection stri
    npm ci
    ```
 
-2. Create a local environment file and set `DATABASE_URL` to a Neon Postgres connection string. Never commit `.env`:
+2. Create a local environment file and configure `DATABASE_URL` (optional flags `AI_ENABLED`, `LLM_PROVIDER`, `LLM_DAILY_CAP_USD`, `RATE_LIMIT_SALT`, `RESEND_API_KEY`, `EMAIL_FROM`, `PUBLIC_BASE_URL`, `BOOKING_URL` documented in `.env.example`). Never commit `.env`:
 
    ```powershell
    Copy-Item .env.example .env
    ```
 
-3. Apply the initial Postgres schema migration once `DATABASE_URL` is configured (`server/drizzle.config.ts` loads the root `.env` automatically):
+3. Apply Postgres migrations (`0000` and `0001`) once `DATABASE_URL` is set:
 
    ```powershell
    npm run db:migrate --workspace=server
    ```
 
-4. Start the API in one terminal:
+4. Start the API and client locally:
 
    ```powershell
    npm run dev --workspace=server
-   ```
-
-5. Start the client in another terminal:
-
-   ```powershell
    npm run dev --workspace=client
    ```
 
-The API health endpoint is `http://localhost:3000/api/health` (independent of the database), and the database ping endpoint is `http://localhost:3000/api/health/db`; the Vite client prints its local URL when it starts. From the root, use `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run hand-check`, and `npm run smoke`.
+Root verification commands: `npm run check:text`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run hand-check`, and `npm run smoke`.
 
-## Screenshots, demo, and deployment
+## Screenshots, demo video, and deployed URL
 
-- Screenshots: to be added after the workload and results flows exist.
-- Demo video: to be added.
-- Deployed URL: to be added after the owner creates and deploys the Render web service.
+- **Screenshot 1 (workload form & AI intake review table):** _to be added by owner_
+- **Screenshot 2 (results page, lazy SVG lever chart & top-3 options):** _to be added by owner_
+- **Screenshot 3 (shared `/r/:id` report & `/og/:id.png` social preview):** _to be added by owner_
+- **Demo video:** _to be added by owner_
+- **Deployed URL:** _to be added after the owner creates and deploys the Render web service_
 
 ### Render deployment
 
-Follow [`docs/deploy-checklist.md`](docs/deploy-checklist.md) and [`render.yaml`](render.yaml):
+Follow [`docs/deploy-checklist.md`](docs/deploy-checklist.md) and [`render.yaml`](render.yaml) (build: `npm ci && npm run build`, start: `npm run start --workspace=server`, health check: `/api/health`, Node: `22.22.0`). Free-tier instances sleep after inactivity.
 
-1. Create a Render Blueprint or New Web Service from this repository.
-2. Use `npm ci && npm run build` as the build command.
-3. Use `npm run start --workspace=server` as the start command.
-4. Set `NODE_VERSION` (`22.12.0`), `NODE_ENV` (`production`), `DATABASE_URL`, `AI_ENABLED` (`"false"`), and, only when used, `OPENAI_API_KEY`, `OPENAI_INTAKE_MODEL`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `PUBLIC_BASE_URL` in the Render dashboard. Never put secret values in `render.yaml` or Git.
-5. Set the health-check path to `/api/health`.
-6. Free-tier instances sleep; the first request after sleep may be slow.
+## Lighthouse mobile scores (pending owner measurement)
+
+Targets: Performance `>= 85`, Accessibility `>= 90`, Best Practices `>= 90`. Chrome is not available in this sandbox, so no scores are claimed yet — run Chrome DevTools -> Lighthouse -> Mobile against the live URL and paste actual results here.
 
 ## Current limits
 
-The deterministic cost engine, pricing/tier tables, initial Neon Postgres schema/migration, client workload form, client results page (including lazy-loaded SVG lever chart), plain-English AI intake endpoint (`AI_ENABLED` default `"false"`), report persistence and public share URLs (`/r/:id` with dynamic SVG OG image `/api/reports/:id/og.svg`), and lead/Resend email capture API are implemented. Some social platforms prefer raster PNG Open Graph images over SVG; PNG rasterization is not yet added. Live AI extraction and Resend delivery are untested against live upstream APIs in this sandbox and degrade cleanly when keys are unset. Pricing entries were checked via search summaries; page text not fetched; owner spot-check pending. Remaining unverified caching and provisional Groq open-weight fields are marked `TODO: verify`, and prices may change. `TokenLedger` was chosen by the AI agent as the proposed product name on 2026-12-17 (replacing the temporary `Credex` placeholder, subject to owner veto).
+- Pricing entries were checked via search summaries; raw page text could not be fetched directly inside this sandbox (`owner spot-check pending`). Remaining unverified caching and provisional Groq open-weight fields remain marked `TODO: verify` and are excluded from engine recommendations.
+- Live OpenAI/Gemini/Anthropic intake calls and live Resend emails were tested via offline fakes/mocks only (note: Resend's sandbox sender only delivers to the account owner until a custom domain is verified).
+- `TokenLedger` was proposed by the AI agent on 2026-12-17 and awaits owner confirmation or veto.
 
-## Decisions
+## Decisions (real engineering trade-offs)
 
-- Database choice (changed on 2026-12-16): Switched from MongoDB Atlas (MERN) to Neon Postgres with Drizzle ORM (PERN: Postgres, Express, React, Node). Postgres handles nested workload/result payloads via `jsonb`, relational `leads` with foreign-key funnel queries to `reports`, atomic daily spend-cap and rate-limit counters (`INSERT ... ON CONFLICT DO UPDATE`), and versioned SQL migrations.
-- Shared engine location: `/shared` keeps deterministic pricing and tier logic usable by client and server with no LLM in arithmetic.
-- Lever order: downgrade, caching, batch, routing, then 20% committed capacity. Each later saving is marginal on the remaining spend.
-- Deployment approach: Express serves both `/api` and the built Vite app under one Render web service.
-- Verification policy: official provider URLs and checked dates are source metadata; unknown cache/batch values remain TODO rather than guesses.
-- Engine assumptions: documented in [docs/assumptions.md](./docs/assumptions.md).
+1. **Neon Postgres instead of MongoDB Atlas (switched 2026-12-16):** `jsonb` fits nested `workload`/`result` report snapshots cleanly while relational `leads` reference `reports` with foreign keys and unique `(email, report_id, intent)` deduplication, atomic `INSERT ... ON CONFLICT DO UPDATE` powers `llm_spend` and `rate_limits`, and Drizzle SQL migrations are versioned.
+2. **Shared deterministic cost engine in `/shared`:** Keeping pure TypeScript arithmetic and Zod schemas in `/shared` guarantees client previews and server-recomputed `POST /api/reports` results match identically with zero LLM math.
+3. **React + Vite + Express meta injection instead of Next.js:** One Node process serves the compiled SPA, JSON API, dynamic PNG OG cards (`/og/:id.png` via `satori` + `@resvg/resvg-js` + `@fontsource/inter`), and server-injected `<title>` / `og:*` / `twitter:*` tags on `/r/:id` without React Server Components complexity.
+4. **Deterministic model-hint alias mapping instead of letting the LLM pick catalog IDs:** `POST /api/intake` asks the LLM for informal nullable `modelHint` strings inside `intakeLlmOutputSchema`; `resolveModelHint` maps them deterministically against active verified models and leaves unresolvable hints `null` for the user to choose.
+5. **Unverified & deprecated models excluded from recommendations:** Lifecycle gating keeps `deprecated`, `phasing-out` (unless opted in), and `pricingVerified: false` models out of recommendations and routing targets rather than advertising questionable savings.

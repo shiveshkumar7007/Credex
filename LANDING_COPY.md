@@ -1,6 +1,6 @@
 # Landing copy (TokenLedger)
 
-> **Status & review notice:** Drafted for the Day 3 UI launch. **Owner must review and adjust copy after holding the 3 real customer calls in `CUSTOMER_CONVERSATIONS.md`.**
+> **Status & review notice:** Updated to match the Day 4–6 implementation. **Owner must review and adjust copy after holding the 3 real customer calls in `CUSTOMER_CONVERSATIONS.md`.**
 
 ## Hero headline (10 words or fewer)
 
@@ -24,11 +24,11 @@ Estimate my LLM savings
 
 ### Is my data stored?
 
-In the current Day 3 build, your workload lines are saved only in your browser's `localStorage` so refreshes keep your numbers; nothing is sent to a server. Once public report sharing (`/r/:id`) ships on Day 4, only explicitly submitted report snapshots and optional lead emails will be saved in Postgres.
+Manual workload drafts are kept in your browser's `localStorage` so refreshes preserve your inputs. When you click **Generate shareable link** or submit **Save & email report** / **Notify me**, your workload estimate snapshot and server-recomputed result are stored in Neon Postgres at an unguessable `/r/:id` URL (public URLs and PNG previews contain **no** email, company, or role). Your email, optional company/role/spend band, and intent are stored privately in the `leads` table and never exposed publicly. If you opt in to the optional plain-English AI intake (when `AI_ENABLED="true"`), the short description (`<= 1,000` chars) is sent server-side to the configured LLM provider strictly for JSON extraction and is not stored in Postgres.
 
 ### How accurate is this?
 
-All cost arithmetic is deterministic and based on official provider per-1M-token rates checked via search summaries on `2026-12-17` (human spot-check pending). Savings are estimates driven by transparent assumptions—an 80% cache hit rate on repeated prefixes, task-based routing shares, DeepSeek blended peak/off-peak hours (`35/168`), and a 20% Meterline committed discount applied last. You should benchmark quality on your own prompts before migrating.
+All cost arithmetic is deterministic and based on official provider per-1M-token rates checked via search summaries on `2026-12-17` (human spot-check pending). Savings are estimates driven by transparent assumptions—an 80% cache hit rate on repeated prefixes, task-based routing shares, DeepSeek blended peak/off-peak hours (`35/168`), and a 20% Meterline committed discount applied last. Always benchmark quality on your own prompts before migrating.
 
 ### Is the tool free?
 
@@ -36,11 +36,11 @@ Yes. TokenLedger's workload calculator, comparison breakdown, and assumptions ar
 
 ### Do you send my prompts to an LLM?
 
-No. The calculator runs pure TypeScript pricing math locally in your browser. When the optional plain-English intake helper launches in a future milestone, only the short workload summary you choose to paste will be sent to the server, strictly under a daily spend cap and human review step.
+No for calculations—the cost engine runs pure TypeScript pricing math with zero LLM calls. Only when you explicitly click **Fill form from description** (and the server enables `AI_ENABLED="true"`) is your short workload summary sent to the configured LLM provider behind a daily spend cap and mandatory review table.
 
 ### Can I share a report?
 
-Not yet—shareable `/r/:id` report URLs and Open Graph preview cards are scheduled for Day 4. Today you can adjust inputs, duplicate lines, and screenshot or inspect every assumption directly on the page.
+Yes. After calculating, click **Generate shareable link** to create an unguessable `/r/:id` URL with Express-injected Open Graph tags and a dynamic `1200×630` PNG preview (`/og/:id.png`). Email and company details are never included on shared URLs or preview images.
 
 ## Customer conversation validation placeholder
 

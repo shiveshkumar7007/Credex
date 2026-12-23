@@ -8,12 +8,12 @@ flowchart LR
   Client["React + Vite client"]
   API["Express API"]
   Shared["Shared Zod schemas"]
-  Intake["Plain-English intake route<br/>POST /api/intake (AI_ENABLED gated)"]
+  Intake["Plain-English intake route<br/>POST /api/intake (LlmClient, AI_ENABLED)"]
   Engine["Deterministic cost engine<br/>implemented in shared, no LLM math"]
   Postgres[("Neon Postgres<br/>reports, leads, llm_spend, rate_limits")]
-  Report["Public report route<br/>GET /r/:id (Express-injected OG meta)"]
-  OG["Dynamic OG image<br/>GET /api/reports/:id/og.svg"]
-  Mail["Resend email<br/>optional via RESEND_API_KEY"]
+  Report["Public report route<br/>GET /r/:id (Express meta + noindex 404)"]
+  OG["Dynamic OG image<br/>GET /og/:id.png (satori + resvg + Inter)"]
+  Mail["Resend email<br/>optional via RESEND_API_KEY + EMAIL_FROM"]
 
   Visitor --> Client
   Client -->|"manual workload or intake text"| API
@@ -33,7 +33,7 @@ flowchart LR
   Report -->|"Run yours"| Client
 ```
 
-**Implemented through Day 4 (`TokenLedger`):** React/Vite workload form (`@credex/shared` source alias, up to 20 lines, inline Zod validation, `localStorage` persistence, plain-English intake box with `"Inferred by AI — review:"` badges), results page (headline cards, per-line top-3 options, lazy-loaded SVG lever chart + text table, honest `highSavings`/`lowSavings`/`alreadyEfficient`/`large-savings` states, Save & share link generator, email capture form, and `/r/:id` read-only shared view with "Run your own workload" CTA), Express API endpoints (`GET /api/health`, `GET /api/health/db`, `POST /api/intake`, `POST /api/reports`, `GET /api/reports/:id`, `GET /api/reports/:id/og.svg`, `POST /api/leads`), Express HTML meta-tag injection on `GET /r/:id` with XML/HTML escaping, atomic `rate_limits` and `llm_spend` Postgres helpers, Resend email service (graceful disabled mode when `RESEND_API_KEY` is unset), hardened pool/JSON/security headers, Drizzle ORM schema + initial migration, shared Zod schemas, search-summary pricing/tier tables across 6 providers (`21` models), and the deterministic 5-lever cost engine in `shared`.
+**Implemented through Day 6 (`TokenLedger`):** React/Vite workload form (`@credex/shared` source alias, up to 20 lines, inline Zod validation, `localStorage` persistence, plain-English intake box with editable review table & `"inferred"` badges before confirming), results page (headline cards, per-line top-3 options, lazy-loaded SVG lever chart + text table, honest `highSavings`/`lowSavings`/`alreadyEfficient`/`large-savings` states, Save & share link generator, email capture with honeypot `website` field and `intent: 'report' | 'price-alert'`, `BOOKING_URL` runtime config, and `/r/:id` read-only shared view), Express API (`compression()`, immutable `/assets` caching, `GET /api/health`, `GET /api/health/db`, `GET /api/config`, `POST /api/intake`, `POST /api/reports`, `GET /api/reports/:id`, `GET /og/:id.png`, `GET /api/reports/:id/og.svg`, `POST /api/leads`), provider-agnostic `LlmClient` (`openai`/`gemini`/`anthropic` `fetch` adapters + `FakeLlmClient`), deterministic `resolveModelHint` alias table, Drizzle ORM migrations `0000` & `0001` (`leads` unique `(email, report_id, intent)`, `email_status`, `email_sent_at`), hardened pool/JSON/security headers, and the deterministic 5-lever cost engine in `shared`.
 
 ## Data flow
 
@@ -41,14 +41,14 @@ flowchart LR
 2. The server validates input with shared Zod schemas. When `AI_ENABLED="true"` and `OPENAI_API_KEY` is set, the intake route enforces per-IP rate limits (`rate_limits`), the atomic `$5` daily spend cap (`llm_spend`), and a `10s` timeout before returning inferred fields for mandatory user review.
 3. The deterministic TypeScript cost engine in `shared` calculates estimates from the price table (and `POST /api/reports` recomputes totals server-side rather than trusting client-supplied results). LLM output never performs arithmetic.
 4. When saving/sharing or requesting an email copy, the server stores private lead details (`leads`) separately from the sanitized shareable report (`reports`) in Neon Postgres. `GET /api/reports/:id` never joins or exposes `leads`.
-5. Public report routes (`GET /r/:id`) inject escaped `<title>`, Open Graph, and Twitter Card meta tags directly in Express pointing at the dynamic SVG card (`GET /api/reports/:id/og.svg`). SVG was chosen to avoid native raster image binaries on Windows and Render Node 22; platforms requiring PNG previews can swap in a rasterizer later. Email delivery calls the Resend REST API when `RESEND_API_KEY` is configured and otherwise reports `emailStatus: "disabled"` honestly.
+5. Public report routes (`GET /r/:id`) inject escaped `<title>`, Open Graph, and Twitter Card meta tags directly in Express pointing at the dynamic `1200×630` PNG card (`GET /og/:id.png`, rendered via `satori` + `@resvg/resvg-js` + `@fontsource/inter` with concurrency bound `2` and generic fallback image). Unknown IDs return a `noindex` `404` HTML page. SVG previews remain available at `/api/reports/:id/og.svg`. Email delivery calls the Resend REST API (`EMAIL_FROM`, `RESEND_API_KEY`) and records `email_status` + `email_sent_at` on `leads` without losing leads on failure.
 
 ## Data model (Neon Postgres + Drizzle ORM)
 
 Defined in [`server/src/db/schema.ts`](server/src/db/schema.ts) and generated as [`server/drizzle/0000_wooden_mercury.sql`](server/drizzle/0000_wooden_mercury.sql), with Zod validation schemas in [`shared/src/report.ts`](shared/src/report.ts):
 
 - `reports`: `id` (`text` primary key, 21-char unguessable nanoid), `workload` (`jsonb` `WorkloadLine[]`), `result` (`jsonb` `EngineResult`), `created_at` (`timestamptz`).
-- `leads`: `id` (`text` primary key), `email` (`text`), `company` (`text` nullable), `role` (`text` nullable), `spend_band` (`text` nullable), `report_id` (`text` FK -> `reports.id` on delete cascade), `created_at` (`timestamptz`).
+- `leads`: `id` (`text` primary key), `email` (`text`), `company` (`text` nullable), `role` (`text` nullable), `spend_band` (`text` nullable), `report_id` (`text` FK -> `reports.id` on delete cascade), `intent` (`text`, `'report' | 'price-alert'`), `email_status` (`text`), `email_sent_at` (`timestamptz` nullable), `created_at` (`timestamptz`), unique index `(email, report_id, intent)` added in migration `0001_skinny_black_knight.sql`.
 - `llm_spend`: `day` (`date` primary key), `spend_usd` (`numeric(12,6)`), updated atomically via `INSERT ... ON CONFLICT (day) DO UPDATE SET spend_usd = llm_spend.spend_usd + $1 WHERE ... <= $3`.
 - `rate_limits`: `key` (`text` primary key), `window_start` (`timestamptz`), `count` (`integer`).
 
@@ -62,7 +62,16 @@ Defined in [`server/src/db/schema.ts`](server/src/db/schema.ts) and generated as
 
 ## Bounded AI cost and latency
 
-`AI_ENABLED` defaults to `"false"` so no paid LLM call runs unless opted in. The intake endpoint (`server/src/services/intake.ts`) enforces a `10–2,000` character input cap, per-IP fixed-window rate limiting (`10/hour` via `rate_limits`), the atomic `$5` daily cap (`recordDailyLlmSpend` in `server/src/db/spend.ts`, reserving `$0.02` before the upstream call), strict Zod output validation (`intakeResponseSchema`), and a `10s` abort timeout. If disabled, rate-limited, over budget, timed out, or invalid, the API returns a structured error and the UI falls back cleanly to manual entry. API keys stay server-side.
+`AI_ENABLED` defaults to `"false"` so no paid LLM call runs unless opted in. The intake endpoint (`server/src/services/intake.ts`) enforces:
+
+- `10–1,000` character trimmed `{ text }` input cap (JSON body limit `20 KB`), wrapped in `<user_workload_description>` delimiters with closing-tag stripping against prompt injection.
+- SHA-256 salted per-IP fixed-window rate limits in `rate_limits` (`RATE_LIMIT_SALT`): `10/hour` on `intake:<hash>`, `30/hour` on `reports:<hash>`, `20/hour` on `leads:<hash>`.
+- Daily intake request-count cap (`100/day` on `intake-daily-count:<YYYY-MM-DD>`) protecting against free-tier `$0` cost reporting.
+- Atomic daily USD spend cap (`recordDailyLlmSpend` in `server/src/db/spend.ts`, `LLM_DAILY_CAP_USD` defaulting to **`$2`**, clamped `<= $5`, reserving `$0.02` before the upstream call).
+- `max_tokens: 1,200`, `10s` `AbortController` timeout, and strict Zod output validation (`intakeLlmOutputSchema`).
+- Honeypot `website` field on `POST /api/leads` returning fake `201` without storing data or sending email.
+
+If disabled, rate-limited, over budget, timed out, or invalid, `POST /api/intake` returns `{ ok: false, reason, message }` and the UI falls back cleanly to manual entry. API keys stay server-side.
 
 ## Scaling to 10,000 reports per day (future plan)
 
