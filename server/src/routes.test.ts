@@ -245,9 +245,45 @@ describe('Day 4 & Day 5 API routes, OG PNG, honeypot, and crawler meta injection
       expect(disabledIntake.status).toBe(503)
       expect(await disabledIntake.json()).toMatchObject({ ok: false, reason: 'ai-disabled' })
 
-      // Config endpoint exposes safe runtime flags.
+      // Config endpoint exposes safe runtime flags and catalog version.
       const configRes = await fetch(`${baseUrl}/api/config`)
       expect(configRes.status).toBe(200)
+      const configJson = (await configRes.json()) as { catalogVersion?: string }
+      expect(configJson.catalogVersion).toBeTruthy()
+
+      // Read-only catalog endpoint returns 10 providers and creator/host metadata.
+      const catalogRes = await fetch(`${baseUrl}/api/catalog`)
+      expect(catalogRes.status).toBe(200)
+      const catalogJson = (await catalogRes.json()) as {
+        providerCount: number
+        modelCount: number
+        unverifiedCount: number
+      }
+      expect(catalogJson.providerCount).toBe(10)
+      expect(catalogJson.modelCount).toBeGreaterThanOrEqual(30)
+      expect(catalogJson.unverifiedCount).toBeGreaterThan(0)
+
+      // Decision-grade 12-section report endpoint matches persisted snapshot.
+      const decisionRes = await fetch(`${baseUrl}/api/reports/${created.id}/decision`)
+      expect(decisionRes.status).toBe(200)
+      const decisionJson = (await decisionRes.json()) as {
+        scenarios: unknown[]
+        forecast: { horizons: unknown[] }
+        pricingEvidence: unknown[]
+        actionPlan: unknown[]
+      }
+      expect(decisionJson.scenarios.length).toBe(6)
+      expect(decisionJson.forecast.horizons.length).toBe(4)
+      expect(decisionJson.pricingEvidence.length).toBeGreaterThan(0)
+      expect(decisionJson.actionPlan.length).toBeGreaterThan(0)
+
+      // SVG OG card uses the white & lime-green brand identity.
+      const svgRes = await fetch(`${baseUrl}/api/reports/${created.id}/og.svg`)
+      expect(svgRes.status).toBe(200)
+      const svgText = await svgRes.text()
+      expect(svgText).toContain('#C8F169')
+      expect(svgText).toContain('#FFFFFF')
+      expect(svgText).not.toContain('#020617')
     })
   }, 20_000)
 

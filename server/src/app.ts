@@ -1,9 +1,13 @@
 import {
+  PRICING_CATALOG_VERSION,
   ProviderModelMismatchError,
   UnknownModelError,
+  buildDecisionReport,
+  createPricingSnapshot,
   createReportRequestSchema,
   intakeRequestSchema,
   leadInputSchema,
+  modelPricing,
   reportIdSchema,
   type CreateLeadResponse,
   type CreateReportResponse,
@@ -207,6 +211,20 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     response.status(200).json({
       aiEnabled: process.env.AI_ENABLED?.trim().toLowerCase() === 'true',
       bookingUrl,
+      catalogVersion: PRICING_CATALOG_VERSION,
+    })
+  })
+
+  app.get('/api/catalog', (_request, response) => {
+    const snapshot = createPricingSnapshot()
+    response.status(200).json({
+      version: snapshot.version,
+      asOfDate: snapshot.asOfDate,
+      modelCount: snapshot.modelCount,
+      providerCount: snapshot.providerCount,
+      verifiedCount: snapshot.verifiedCount,
+      unverifiedCount: snapshot.unverifiedCount,
+      models: modelPricing,
     })
   })
 
@@ -307,6 +325,31 @@ export function createApp(dependencies: AppDependencies = {}): Express {
       const errorName = error instanceof Error ? error.name : 'UnknownError'
       console.error(`Report fetch failed (${errorName}).`)
       response.status(503).json({ error: 'Unable to load report right now.' })
+    }
+  })
+
+  app.get('/api/reports/:id/decision', async (request, response) => {
+    const idParam = reportIdSchema.safeParse(request.params.id)
+    if (!idParam.success) {
+      response.status(404).json({ error: 'Report not found' })
+      return
+    }
+
+    try {
+      const report = await resolveReportStore().getReportById(idParam.data)
+      if (!report) {
+        response.status(404).json({ error: 'Report not found' })
+        return
+      }
+      const decisionReport = buildDecisionReport(report.workload, report.result, {
+        generatedAt: report.createdAt,
+        snapshot: createPricingSnapshot(report.createdAt.slice(0, 10)),
+      })
+      response.status(200).json(decisionReport)
+    } catch (error: unknown) {
+      const errorName = error instanceof Error ? error.name : 'UnknownError'
+      console.error(`Decision report generation failed (${errorName}).`)
+      response.status(503).json({ error: 'Unable to build decision report right now.' })
     }
   })
 

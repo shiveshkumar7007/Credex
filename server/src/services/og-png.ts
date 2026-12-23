@@ -91,11 +91,12 @@ export async function renderReportOgPng(report: PublicReportResponse): Promise<B
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        backgroundColor: '#020617',
-        color: '#f1f5f9',
+        backgroundColor: '#FFFFFF',
+        color: '#192019',
         padding: '56px',
         fontFamily: 'Inter',
-        border: '16px solid #0f172a',
+        border: '16px solid #F7F9F4',
+        borderTop: '14px solid #C8F169',
       },
       children: [
         {
@@ -115,8 +116,9 @@ export async function renderReportOgPng(report: PublicReportResponse): Promise<B
                           width: '48px',
                           height: '48px',
                           borderRadius: '12px',
-                          backgroundColor: '#67e8f9',
-                          color: '#020617',
+                          backgroundColor: '#C8F169',
+                          border: '2px solid #85B832',
+                          color: '#192019',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -129,7 +131,7 @@ export async function renderReportOgPng(report: PublicReportResponse): Promise<B
                     {
                       type: 'div',
                       props: {
-                        style: { fontSize: '30px', fontWeight: 700 },
+                        style: { fontSize: '30px', fontWeight: 700, color: '#192019' },
                         children: 'TokenLedger',
                       },
                     },
@@ -139,7 +141,7 @@ export async function renderReportOgPng(report: PublicReportResponse): Promise<B
               {
                 type: 'div',
                 props: {
-                  style: { fontSize: '20px', color: '#94a3b8' },
+                  style: { fontSize: '20px', color: '#545D53' },
                   children: 'Deterministic LLM Cost Optimizer',
                 },
               },
@@ -154,21 +156,28 @@ export async function renderReportOgPng(report: PublicReportResponse): Promise<B
               {
                 type: 'div',
                 props: {
-                  style: { fontSize: '58px', fontWeight: 700, color: '#67e8f9' },
+                  style: { fontSize: '56px', fontWeight: 700, color: '#192019' },
                   children: headline,
                 },
               },
               {
                 type: 'div',
                 props: {
-                  style: { fontSize: '24px', color: '#cbd5e1' },
+                  style: {
+                    fontSize: '24px',
+                    color: '#192019',
+                    backgroundColor: '#F2F8E8',
+                    border: '2px solid #A8D94D',
+                    borderRadius: '10px',
+                    padding: '14px 20px',
+                  },
                   children: `${current}/mo current  ->  ${optimised}/mo optimised  (${monthly}/mo savings)`,
                 },
               },
               {
                 type: 'div',
                 props: {
-                  style: { fontSize: '20px', color: '#94a3b8', marginTop: '8px' },
+                  style: { fontSize: '20px', color: '#545D53', marginTop: '4px' },
                   children: `Models: ${modelsList}`,
                 },
               },
@@ -182,8 +191,8 @@ export async function renderReportOgPng(report: PublicReportResponse): Promise<B
               display: 'flex',
               justifyContent: 'space-between',
               fontSize: '18px',
-              color: '#64748b',
-              borderTop: '2px solid #1e293b',
+              color: '#687166',
+              borderTop: '2px solid #E6EAE1',
               paddingTop: '20px',
             },
             children: [
@@ -206,6 +215,7 @@ export async function renderReportOgPng(report: PublicReportResponse): Promise<B
 }
 
 export async function renderFallbackOgPng(): Promise<Buffer> {
+  const providerCount = new Set(modelPricing.map((model) => model.provider)).size
   const tree = {
     type: 'div',
     props: {
@@ -216,25 +226,26 @@ export async function renderFallbackOgPng(): Promise<Buffer> {
         flexDirection: 'column',
         justifyContent: 'center',
         gap: '20px',
-        backgroundColor: '#020617',
-        color: '#f1f5f9',
+        backgroundColor: '#FFFFFF',
+        color: '#192019',
         padding: '72px',
         fontFamily: 'Inter',
-        border: '16px solid #0f172a',
+        border: '16px solid #F7F9F4',
+        borderTop: '14px solid #C8F169',
       },
       children: [
         {
           type: 'div',
           props: {
-            style: { fontSize: '56px', fontWeight: 700, color: '#67e8f9' },
+            style: { fontSize: '56px', fontWeight: 700, color: '#192019' },
             children: 'TokenLedger',
           },
         },
         {
           type: 'div',
           props: {
-            style: { fontSize: '28px', color: '#cbd5e1' },
-            children: 'Deterministic LLM API cost optimizer across 6 providers.',
+            style: { fontSize: '28px', color: '#545D53' },
+            children: `Deterministic LLM API cost optimizer across ${providerCount} providers.`,
           },
         },
       ],
