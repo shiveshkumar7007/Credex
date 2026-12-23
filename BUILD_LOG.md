@@ -67,18 +67,33 @@ Drafted by the AI coding agent from git history and session events. Owner to rev
 - Resend email delivery defaults to `disabled` when `RESEND_API_KEY` is unset and uses `onboarding@resend.dev` when `RESEND_FROM_EMAIL` is unset.
 - Shared report Open Graph images use dynamic `1200x630` SVG (`/api/reports/:id/og.svg`) rather than PNG to avoid native rendering dependencies.
 
-## Day 5 & Day 6 (Final build pass) — 2026-12-23
+## Day 5 — 2026-12-23
 
 **Hours worked:** TODO: owner to fill
-**Shipped today:** Gate A/B hardening (`b9ea135`–`af5f626`: aligned Node `22.22.0` across `.nvmrc`/CI/`render.yaml`, added `scripts/check-text-files.mjs`/`.gitattributes`/`.editorconfig`, moved `jsdom@^26.1.0` to `client/package.json` while keeping root hoisting, de-flaked DB blackhole timing tests to `4–12s`/`20s`, updated `UNIT_ECONOMICS.md` to use post-optimisation addressable spend + Meterline spread, flagged unverified `GTM.md` channels `TODO: verify exists`); Day 4/5 upgrades (`shared/src/intake.ts` with `intakeLlmOutputSchema` and deterministic `resolveModelHint` alias table; provider-agnostic `LlmClient` with `openai`/`gemini`/`anthropic` `fetch` adapters + `FakeLlmClient`; prompt-injection delimiters, salted IP hashing, `$2` default / `$5` clamped spend cap, daily request cap; Drizzle migration `0001_skinny_black_knight.sql` with `leads.intent`, `email_status`, `email_sent_at`, and unique `(email, report_id, intent)` index; honeypot `website` field and duplicate-safe leads; `GET /og/:id.png` rendered with `satori` + `@resvg/resvg-js` + `@fontsource/inter`; `compression()`, immutable `/assets` caching, `noindex` `404` on unknown `/r/:id`, `GET /api/config` for `BOOKING_URL`; editable intake review table before calculation; `intent: 'price-alert'` wired on low-savings form; `<meta name="theme-color">`); and Day 6 documentation updates (`PROMPTS.md`, `LANDING_COPY.md`, `docs/deploy-checklist.md`, `README.md`, `ARCHITECTURE.md`, `TESTS.md`, `RETRO.md`, `BUILD_LOG.md`).
+**Shipped today:** Gate A/B hardening (`b9ea135`–`af5f626`: aligned Node `22.22.0` across `.nvmrc`/CI/`render.yaml`, added `scripts/check-text-files.mjs`/`.gitattributes`/`.editorconfig`, moved `jsdom@^26.1.0` to `client/package.json` while keeping root hoisting, de-flaked DB blackhole timing tests to `4–12s`/`20s`, updated `UNIT_ECONOMICS.md` to use post-optimisation addressable spend + Meterline spread, flagged unverified `GTM.md` channels `TODO: verify exists`); Day 4/5 upgrades (`shared/src/intake.ts` with `intakeLlmOutputSchema` and deterministic `resolveModelHint` alias table; provider-agnostic `LlmClient` with `openai`/`gemini`/`anthropic` `fetch` adapters + `FakeLlmClient`; prompt-injection delimiters, salted IP hashing, `$2` default / `$5` clamped spend cap, daily request cap; Drizzle migration `0001_skinny_black_knight.sql` with `leads.intent`, `email_status`, `email_sent_at`, and unique `(email, report_id, intent)` index; honeypot `website` field and duplicate-safe leads; `GET /og/:id.png` rendered with `satori` + `@resvg/resvg-js` + `@fontsource/inter`; `compression()`, immutable `/assets` caching, `noindex` `404` on unknown `/r/:id`, `GET /api/config` for `BOOKING_URL`; editable intake review table before calculation; `intent: 'price-alert'` wired on low-savings form; `<meta name="theme-color">`).
 **Learned:** `satori` + `@resvg/resvg-js` cold-starts in ~`7–10s` inside Vitest on Windows before font caching warms up; separating it into its own `30s` test kept the rest of `routes.test.ts` fast (~`650ms`).
-**Stuck on:** Owner-only items remain open: GitHub Actions check, running migrations `0000`/`0001` on Neon, Render deploy, confirming MongoDB rotation, choosing LLM API key and `TokenLedger` name confirmation/veto, pasted pricing snippets for `TODO: verify` entries, 3 customer conversations, real hours, screenshots/demo video, and Lighthouse Mobile measurement.
-**Tomorrow:** Complete owner-side deployment, live key smoke tests, pricing spot-checks, customer calls, screenshots, and RETRO answers.
+**Stuck on:** Owner-only items remain open: GitHub Actions check, Render deploy, confirming MongoDB rotation, choosing LLM API key and `TokenLedger` name confirmation/veto, pasted pricing snippets for `TODO: verify` entries, 3 customer conversations, real hours, screenshots/demo video, and Lighthouse Mobile measurement.
+**Tomorrow:** Audit against the original assignment PDF and fix flow defects.
 
-Drafted by the AI coding agent from git history and session events. Owner to review before submission.
+Drafted by the AI coding agent from git history and session events. Owner to review before submission. Note: Day 4, Day 5, and Day 6 entries share real calendar date `2026-12-23` (`4` distinct commit days total across `2026-12-15`, `2026-12-16`, `2026-12-17`, and `2026-12-23`); dates are never backdated.
 
 ### Assumptions
 
 - `LLM_DAILY_CAP_USD` defaults to `$2` (clamped at max `$5`), with `100` daily intake requests/day and `10/hour` per salted IP.
 - `UNIT_ECONOMICS.md` assumes `30%` wholesale committed discount vs `20%` passed to customer (`10%` spread) on post-optimisation spend (`50%` reduction assumption).
 - All PNG OG images use `@fontsource/inter` WOFF fonts (`OFL-1.1`) cached in memory, max `2` concurrent renders, with a generic fallback PNG.
+
+## Day 6 — 2026-12-23
+
+**Hours worked:** TODO: owner to fill
+**Shipped today:** Real Postgres integration tests (`server/src/db/postgres.integration.test.ts`) + CI `postgres:16-alpine` service (`7d0ded3`), Groq GPT-OSS 2h cache TTL note (`84ebc74`), Show HN / social launch draft (`docs/launch-post.md`, `184649d`), live Neon migration (`0000` + `0001` verified), clean-clone verification, and full Part 1 assignment-PDF audit fixes (production Postgres rate-limit fallback on `POST /api/reports` and `POST /api/leads`, resetting stale `shareInfo` on recalculation, full editable fields in `IntakeBox` review table, `localStorage` persistence on AI confirm, `popstate` routing, clipboard failure fallback, `price-alert` honeypot, stale `WorkloadForm` copy fix, and separate exact-format `BUILD_LOG.md` entries).
+**Learned:** Full line-by-line auditing caught that `checkEndpointRateLimit` in `server/src/app.ts` silently returned `{ allowed: true }` in production when `dependencies.rateLimitExecutor` was omitted, and that `ResultsView` kept stale `shareInfo` across recalculations.
+**Stuck on:** Owner-only items remain open: GitHub Actions check, Render deploy, MongoDB rotation confirmation, LLM API key choice, `TokenLedger` name confirmation/veto, pasted pricing snippets for `TODO: verify` entries, 3 real customer conversations, real hours, screenshots/demo video, and Lighthouse Mobile measurement. Also only `4` distinct commit days exist in git history (`2026-12-15`, `2026-12-16`, `2026-12-17`, `2026-12-23`) until another calendar day has a real commit.
+**Tomorrow:** Complete owner-side deployment, live key smoke tests, pricing spot-checks, customer calls, screenshots, Lighthouse measurement, and `RETRO.md` answers.
+
+Drafted by the AI coding agent from git history and session events. Owner to review before submission.
+
+### Assumptions
+
+- No invented customer conversations, hours, benchmarks, or Lighthouse scores were added.
+- Live Neon migrations (`0000` + `0001`) were run directly against the database referenced in local `.env` without printing the connection string.
