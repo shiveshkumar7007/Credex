@@ -57,7 +57,9 @@ describe('ResultsView', () => {
     const result = calculateEngine([line], DEFAULT_ENGINE_CONFIG)
     render(<ResultsView result={result} workload={[line]} />)
 
-    expect(await screen.findByRole('heading', { name: /Strategy scenarios/i })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: /Strategy scenarios/i }, { timeout: 5000 }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Cost forecast/i })).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: /Advanced intelligence & FinOps workbench/i }),
@@ -74,6 +76,13 @@ describe('ResultsView', () => {
       screen.getByRole('heading', {
         name: /Research Lab — architecture & paper-backed simulators/i,
       }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Plain-English bottom line/i, undefined, { timeout: 5000 }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Your bill, step by step/i })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /Quick answers backed by AI cost research/i }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Print \/ Save PDF/i })).toBeInTheDocument()
   })

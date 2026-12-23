@@ -23,8 +23,8 @@ import {
   MailIcon,
   ShareIcon,
 } from './Icons'
-
 const LeverChart = lazy(() => import('./LeverChart'))
+const SimpleReportSummary = lazy(() => import('./SimpleReportSummary'))
 const DecisionSections = lazy(() => import('./DecisionSections'))
 const FinOpsWorkbench = lazy(() => import('./FinOpsWorkbench'))
 const ResearchLab = lazy(() => import('./ResearchLab'))
@@ -414,6 +414,23 @@ export default function ResultsView({
           </dl>
         </div>
       </div>
+
+      {/* Simple plain-English receipt & research-backed checks */}
+      {workload && workload.length > 0 ? (
+        <Suspense
+          fallback={
+            <div className="tl-panel p-4 text-center text-xs text-[var(--color-text-secondary)]">
+              Loading plain-English summary...
+            </div>
+          }
+        >
+          <SimpleReportSummary
+            workload={workload}
+            result={result}
+            restrictToProviders={restrictToProviders}
+          />
+        </Suspense>
+      ) : null}
 
       {/* Honest status blocks */}
       {result.highSavings ? (
