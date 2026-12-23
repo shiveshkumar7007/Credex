@@ -116,6 +116,26 @@ export function formatReportAsMarkdown(
     `- **Split:** ${money(result.totals.optimisationSavings)} architectural + ${money(result.totals.meterlineSavings)} assumed committed capacity`,
     `- **Overall confidence:** ${decisionReport.executiveSummary.overallConfidence}`,
     ``,
+    `## Plain-English verdict`,
+    ``,
+    decisionReport.simpleBreakdown.headlineVerdict,
+    ``,
+    `## Step-by-step savings receipt`,
+    ``,
+    `| Step | Action | Change/mo | Remaining/mo |`,
+    `|---|---|---:|---:|`,
+    ...decisionReport.simpleBreakdown.receipt.map(
+      (step) =>
+        `| ${step.step} | ${step.label} | ${step.savingAmount > 0 ? `-${money(step.savingAmount)}` : '$0.00'} | ${money(step.remainingBalance)} |`,
+    ),
+    ``,
+    `## Research-backed reality checks`,
+    ``,
+    ...decisionReport.simpleBreakdown.researchChecks.map(
+      (check) =>
+        `- **${check.title}** (${check.verdictLabel}): ${check.simpleAnswer} _(${check.paperName})_`,
+    ),
+    ``,
     `## Per-workload breakdown`,
     ``,
     `| # | Workload | Current → Recommended | Current/mo | Optimised/mo | Saving/yr |`,

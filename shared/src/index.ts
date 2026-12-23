@@ -100,6 +100,9 @@ export type {
   DecisionOptimizationItem,
   DecisionReport,
   DecisionRoadmapItem,
+  ResearchCheckItem,
+  SavingsReceiptStep,
+  SimpleReportBreakdown,
 } from './decision-report.js'
 export {
   dataResidencyRequirementSchema,

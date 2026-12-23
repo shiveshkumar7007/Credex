@@ -1,7 +1,16 @@
+import { analyzeCacheBreakEven } from './engine/cache-breakeven.js'
+import { detectContextCliffs } from './engine/cliff-detector.js'
 import { DEFAULT_ENGINE_CONFIG, type EngineConfig } from './engine/config.js'
 import { buildCostForecast, type CostForecastResult } from './engine/forecast.js'
+import { compareGatewayOverhead } from './engine/gateway-comparison.js'
 import { simulateCostScenarios, type StrategyScenario } from './engine/scenarios.js'
 import type { EngineResult } from './engine/types.js'
+import {
+  analyzeFineTuningPayback,
+  analyzeMultiTurnAndAgenticCost,
+  analyzeRouterVsCascade,
+  analyzeSelfHostingBreakEven,
+} from './research-lab.js'
 import {
   PRICING_CATALOG_VERSION,
   createPricingSnapshot,
@@ -38,10 +47,40 @@ export interface DecisionOptimizationItem {
   theoreticalOnly: boolean
 }
 
+export interface SavingsReceiptStep {
+  step: number
+  label: string
+  plainExplanation: string
+  effortTag:
+    'Easy win' | 'Test quality first' | 'Async 24h jobs' | 'Engineering work' | 'Contract quote'
+  savingAmount: number
+  remainingBalance: number
+  isAssumedDiscount: boolean
+}
+
+export interface ResearchCheckItem {
+  id: string
+  title: string
+  status: 'worth-doing' | 'watch-out' | 'skip-for-now'
+  verdictLabel: string
+  simpleAnswer: string
+  paperName: string
+  paperUrl: string
+}
+
+export interface SimpleReportBreakdown {
+  headlineVerdict: string
+  inputCostShareNote: string
+  receipt: SavingsReceiptStep[]
+  researchChecks: ResearchCheckItem[]
+  simpleNextSteps: string[]
+}
+
 export interface DecisionReport {
   catalogVersion: string
   generatedAt: string
   pricingSnapshot: PricingSnapshot
+  simpleBreakdown: SimpleReportBreakdown
   executiveSummary: {
     currentMonthlySpend: number
     optimisedMonthlySpend: number
@@ -470,10 +509,283 @@ export function buildDecisionReport(
     ]),
   )
 
+  const fmtUsd = (value: number) =>
+    `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+  // Plain-English step-by-step receipt reconciling exactly from currentMonthly -> optimisedMonthly.
+  let running = result.totals.currentMonthly
+  const receiptRaw: Array<Omit<SavingsReceiptStep, 'step' | 'remainingBalance'>> = [
+    {
+      label: 'Switch to better-value models',
+      plainExplanation:
+        result.totals.perLever.downgrade > 0
+          ? 'Move eligible workloads to lower-cost models that still meet your quality tier.'
+          : 'You are already on the lowest-cost acceptable model for each line.',
+      effortTag: 'Test quality first',
+      savingAmount: result.totals.perLever.downgrade,
+      isAssumedDiscount: false,
+    },
+    {
+      label: 'Cache repeated prompt prefixes',
+      plainExplanation:
+        result.totals.perLever.caching > 0
+          ? 'Stop paying full price for the same system prompt and docs on every call.'
+          : 'No net caching savings (low repeated prefix, unsupported model, or write/storage costs offset hits).',
+      effortTag: 'Easy win',
+      savingAmount: result.totals.perLever.caching,
+      isAssumedDiscount: false,
+    },
+    {
+      label: 'Send non-urgent jobs via Batch API',
+      plainExplanation:
+        result.totals.perLever.batch > 0
+          ? 'Queue traffic that can wait up to 24 hours for up to 50% off.'
+          : 'No batchable traffic configured (or provider has no Batch API).',
+      effortTag: 'Async 24h jobs',
+      savingAmount: result.totals.perLever.batch,
+      isAssumedDiscount: false,
+    },
+    {
+      label: 'Route easy requests to a small model',
+      plainExplanation:
+        result.totals.perLever.routing > 0
+          ? 'Handle simple requests on a tiny model and keep the main model for harder turns.'
+          : 'Skipped for frontier-only, code/agentic, or already-cheapest lines.',
+      effortTag: 'Engineering work',
+      savingAmount: result.totals.perLever.routing,
+      isAssumedDiscount: false,
+    },
+    {
+      label: `Committed capacity discount (${Math.round(config.committedCapacityDiscount * 100)}% assumed)`,
+      plainExplanation:
+        'Estimated volume-commitment discount applied last to your remaining spend (requires negotiation).',
+      effortTag: 'Contract quote',
+      savingAmount: result.totals.perLever.committedCapacity,
+      isAssumedDiscount: true,
+    },
+  ]
+
+  const receipt: SavingsReceiptStep[] = receiptRaw.map((item, idx) => {
+    running = roundCents(Math.max(0, running - item.savingAmount))
+    return {
+      step: idx + 1,
+      ...item,
+      remainingBalance: running,
+    }
+  })
+
+  // Research-backed plain-English reality checks calculated directly from this workload.
+  const researchChecks: ResearchCheckItem[] = []
+  const primaryLine = workload[0]
+  const primaryRes = result.lines[0]
+  const totalTokens = totalMonthlyInputTokens + totalMonthlyOutputTokens
+  const blendedApiPerMillion =
+    totalTokens > 0 ? result.totals.currentMonthly / (totalTokens / 1_000_000) : 0
+
+  if (primaryLine && primaryRes) {
+    const cacheCheck = analyzeCacheBreakEven(primaryLine, primaryRes.recommendedModelId, config)
+    researchChecks.push({
+      id: 'cache-breakeven',
+      title: 'Is prompt caching worth turning on?',
+      status: !cacheCheck.supported
+        ? 'skip-for-now'
+        : cacheCheck.viableAtActiveHitRate
+          ? 'worth-doing'
+          : 'watch-out',
+      verdictLabel: !cacheCheck.supported
+        ? 'Not offered'
+        : cacheCheck.viableAtActiveHitRate
+          ? 'Worth doing'
+          : 'Check hit rate',
+      simpleAnswer: !cacheCheck.supported
+        ? `${cacheCheck.displayName} does not have a verified caching read rate yet.`
+        : cacheCheck.breakEvenHitRate === null
+          ? 'At this volume, cache write or hourly storage fees outweigh the read discount.'
+          : cacheCheck.breakEvenHitRate === 0
+            ? `Yes — no write surcharge, so any repeat traffic saves money${cacheCheck.writeTtlMinutes ? ` (keep warm inside ${cacheCheck.writeTtlMinutes}m TTL)` : ''}.`
+            : `Yes if at least ${(cacheCheck.breakEvenHitRate * 100).toFixed(0)}% of repeated prefixes hit cache — below that, write fees erase the saving.`,
+      paperName: 'Prompt Cache (MLSys 2024)',
+      paperUrl: 'https://arxiv.org/abs/2311.04934',
+    })
+
+    const frontierPerReq =
+      primaryLine.requestsPerMonth > 0 ? primaryRes.currentCost / primaryLine.requestsPerMonth : 0
+    const smallPerReq =
+      primaryLine.requestsPerMonth > 0
+        ? Math.min(frontierPerReq, primaryRes.finalCost / primaryLine.requestsPerMonth)
+        : 0
+    const cascadeCheck = analyzeRouterVsCascade({
+      monthlyRequests: primaryLine.requestsPerMonth,
+      frontierCostPerRequest: frontierPerReq,
+      smallCostPerRequest: smallPerReq,
+      routerSmallShare: 0.5,
+      cascadeEscalationRate: 0.35,
+    })
+    researchChecks.push({
+      id: 'cascade-rule',
+      title: 'Should you try a small model first (cascading)?',
+      status:
+        cascadeCheck.breakEvenEscalationRate !== null && cascadeCheck.breakEvenEscalationRate > 0.6
+          ? 'worth-doing'
+          : 'watch-out',
+      verdictLabel:
+        frontierPerReq <= smallPerReq || primaryRes.currentModelId === primaryRes.recommendedModelId
+          ? 'Keep simple'
+          : 'Set a limit',
+      simpleAnswer:
+        frontierPerReq <= smallPerReq || primaryLine.requestsPerMonth === 0
+          ? 'Already on the cheaper tier, so cascading adds complexity with no upside.'
+          : `Only try a small model first if fewer than ${((cascadeCheck.breakEvenEscalationRate ?? 0) * 100).toFixed(0)}% of calls need to escalate — above that, calling the stronger model once is cheaper.`,
+      paperName: 'FrugalGPT & RouteLLM',
+      paperUrl: 'https://arxiv.org/abs/2305.05176',
+    })
+
+    if (primaryLine.taskType === 'chat' || primaryLine.taskType === 'agentic') {
+      const pModel = modelPricing.find((m) => m.modelId === primaryRes.recommendedModelId)
+      const inRate = pModel?.standard.inputPerMillion ?? 1
+      const cRate = pModel?.promptCache?.readPerMillion ?? inRate * 0.1
+      const outRate = pModel?.standard.outputPerMillion ?? 2
+      const multiCheck = analyzeMultiTurnAndAgenticCost({
+        conversationsPerMonth: Math.max(100, Math.round(primaryLine.requestsPerMonth / 10)),
+        turns: 10,
+        staticPrefixTokens: Math.round(
+          primaryLine.averageInputTokens * primaryLine.repeatedPrefixShare,
+        ),
+        avgUserTokensPerTurn: 180,
+        avgAssistantTokensPerTurn: Math.max(50, primaryLine.averageOutputTokens),
+        inputPerMillion: inRate,
+        cacheReadPerMillion: cRate,
+        outputPerMillion: outRate,
+      })
+      researchChecks.push({
+        id: 'multi-turn-growth',
+        title: 'Watch out for long chat / agent loops',
+        status: multiCheck.quadraticOverheadRatio >= 2 ? 'watch-out' : 'worth-doing',
+        verdictLabel: `${multiCheck.quadraticOverheadRatio}× input growth`,
+        simpleAnswer: `Over 10 turns, resending chat history multiplies input tokens ${multiCheck.quadraticOverheadRatio}× unless prefix caching is enabled (saves ~${fmtUsd(multiCheck.cachingSavingsMonthlyUsd)}/mo in a 10-turn simulation).`,
+        paperName: 'SGLang RadixAttention',
+        paperUrl: 'https://arxiv.org/abs/2312.07104',
+      })
+    }
+  }
+
+  const cliffAlerts = detectContextCliffs(workload, config)
+  researchChecks.push({
+    id: 'context-cliffs',
+    title: 'Are you near a long-context price cliff?',
+    status: cliffAlerts.length > 0 ? 'watch-out' : 'worth-doing',
+    verdictLabel: cliffAlerts.length > 0 ? `${cliffAlerts.length} alert(s)` : 'Clear',
+    simpleAnswer:
+      cliffAlerts.length > 0
+        ? (cliffAlerts[0]?.message ??
+          'One or more workloads are close to a long-context rate jump.')
+        : 'All workloads sit comfortably below catalog long-context price jump thresholds (e.g. 100K/200K/272K).',
+    paperName: 'Provider pricing tiers',
+    paperUrl: 'https://developers.openai.com/api/docs/pricing',
+  })
+
+  const gatewayCheck = compareGatewayOverhead({
+    monthlyTokenSpend: result.totals.optimisedMonthly,
+    managedFeePercent: 5.5,
+    selfHostedInfraMonthlyUsd: 50,
+  })
+  researchChecks.push({
+    id: 'gateway-choice',
+    title: 'Direct API vs. router vs. self-hosted proxy?',
+    status:
+      gatewayCheck.recommendedArchitecture === 'self-hosted-proxy' ? 'worth-doing' : 'skip-for-now',
+    verdictLabel:
+      gatewayCheck.recommendedArchitecture === 'self-hosted-proxy'
+        ? 'Self-host proxy'
+        : 'Use direct APIs',
+    simpleAnswer:
+      gatewayCheck.recommendedArchitecture === 'self-hosted-proxy'
+        ? `At ${fmtUsd(result.totals.optimisedMonthly)}/mo, a $50/mo proxy beats a 5.5% router fee (break-even is ${fmtUsd(gatewayCheck.breakEvenMonthlySpendForSelfHosting ?? 909)}/mo).`
+        : `At ${fmtUsd(result.totals.optimisedMonthly)}/mo, calling providers directly avoids extra fees — a $50/mo proxy only beats a 5.5% router fee above ${fmtUsd(gatewayCheck.breakEvenMonthlySpendForSelfHosting ?? 909)}/mo.`,
+    paperName: 'FinOps for AI',
+    paperUrl: 'https://www.finops.org/',
+  })
+
+  const selfHostCheck = analyzeSelfHostingBreakEven({
+    gpuCount: 8,
+    hourlyRatePerGpuUsd: 3,
+    mlopsOverheadFraction: 0.15,
+    sustainedTokensPerSecond: 2500,
+    utilizationFraction: 0.35,
+    monthlyWorkloadTokens: totalTokens,
+    blendedApiPerMillionUsd: Math.max(0.05, blendedApiPerMillion),
+  })
+  researchChecks.push({
+    id: 'gpu-self-host',
+    title: 'Should you rent dedicated GPUs instead?',
+    status: selfHostCheck.selfHostingWinsAtVolume ? 'worth-doing' : 'skip-for-now',
+    verdictLabel: selfHostCheck.selfHostingWinsAtVolume ? 'Worth modeling' : 'Skip for now',
+    simpleAnswer: selfHostCheck.selfHostingWinsAtVolume
+      ? `At ${(totalTokens / 1_000_000_000).toFixed(2)}B tokens/mo, dedicated GPUs could beat API spend if utilization stays above 35%.`
+      : `No — you push ${(totalTokens / 1_000_000).toFixed(1)}M tokens/mo, well below the ${((selfHostCheck.breakEvenTokensPerMonth ?? 0) / 1_000_000_000).toFixed(2)}B/mo needed to cover an 8×H100 node ($20,148/mo incl. 15% ops).`,
+    paperName: 'Speculative Decoding / vLLM',
+    paperUrl: 'https://arxiv.org/abs/2211.17192',
+  })
+
+  const ftCheck = analyzeFineTuningPayback({
+    upfrontTrainingCostUsd: 6000,
+    monthlyTokensMillions: Math.max(0, totalTokens / 1_000_000),
+    apiBlendedPerMillionUsd: Math.max(0, blendedApiPerMillion),
+    fineTunedBlendedPerMillionUsd: 0.4,
+    promptCompressionFraction: 0.35,
+    monthlyMaintenanceUsd: 250,
+  })
+  researchChecks.push({
+    id: 'finetune-payback',
+    title: 'Should you fine-tune a smaller model?',
+    status: ftCheck.viableWithinSixMonths ? 'worth-doing' : 'skip-for-now',
+    verdictLabel: ftCheck.viableWithinSixMonths
+      ? `${ftCheck.paybackMonths} mo payback`
+      : 'Skip for now',
+    simpleAnswer: ftCheck.viableWithinSixMonths
+      ? `A $6,000 distillation run could pay back in ${ftCheck.paybackMonths} months at current volume (validate output quality first).`
+      : `No — at current volume, fine-tuning takes ${ftCheck.paybackMonths === null ? 'indefinitely' : `${ftCheck.paybackMonths} months`} to repay $6,000 upfront; models evolve faster than that.`,
+    paperName: 'LLMLingua-2 Distillation',
+    paperUrl: 'https://arxiv.org/abs/2403.12968',
+  })
+
+  const savingsPct =
+    result.totals.currentMonthly > 0
+      ? ((result.totals.monthlySavings / result.totals.currentMonthly) * 100).toFixed(0)
+      : '0'
+  const headlineVerdict = result.alreadyEfficient
+    ? `Your stack is already well-tuned (${fmtUsd(result.totals.currentMonthly)}/mo). Focus on tracking volume and price drops rather than forcing a model switch.`
+    : `You could cut spend from ${fmtUsd(result.totals.currentMonthly)}/mo to ~${fmtUsd(result.totals.optimisedMonthly)}/mo (-${savingsPct}%, ${fmtUsd(result.totals.annualSavings)}/yr). Start with the easy wins below, and test quality on real prompts before switching.`
+
+  const inputTokenShare =
+    totalTokens > 0 ? Math.round((totalMonthlyInputTokens / totalTokens) * 100) : 0
+  const inputCostShareNote =
+    totalTokens > 0
+      ? `Your traffic is ${inputTokenShare}% input tokens (${(totalMonthlyInputTokens / 1_000_000).toFixed(1)}M/mo) and ${100 - inputTokenShare}% output tokens (${(totalMonthlyOutputTokens / 1_000_000).toFixed(1)}M/mo). Biggest line: ${workloadBreakdown[highestCostIdx]?.label ?? 'Workload 1'} (${fmtUsd(workloadBreakdown[highestCostIdx]?.currentCost ?? 0)}/mo).`
+      : 'Zero tokens modeled — enter requests above zero to see your split.'
+
+  const simpleNextSteps = [
+    ...(roadmap.length > 0
+      ? roadmap
+          .slice(0, 3)
+          .map(
+            (item) =>
+              `${item.title} (saves ~${fmtUsd(item.expectedMonthlyImpact)}/mo · ${item.difficulty} effort).`,
+          )
+      : ['Keep your current model setup and check back when request volume grows.']),
+  ]
+
   return {
     catalogVersion: PRICING_CATALOG_VERSION,
     generatedAt,
     pricingSnapshot,
+    simpleBreakdown: {
+      headlineVerdict,
+      inputCostShareNote,
+      receipt,
+      researchChecks,
+      simpleNextSteps,
+    },
     executiveSummary: {
       currentMonthlySpend: result.totals.currentMonthly,
       optimisedMonthlySpend: result.totals.optimisedMonthly,

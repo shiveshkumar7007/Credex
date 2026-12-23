@@ -267,5 +267,12 @@ describe('hard capability constraints, Pareto frontier, scenarios, forecast & de
     ).toBe(true)
     expect(report.confidenceAndLimitations.unverifiedOrExcluded.length).toBeGreaterThan(0)
     expect(report.actionPlan.length).toBeGreaterThan(0)
+    // Simple plain-English receipt reconciles exactly from currentMonthly -> optimisedMonthly.
+    expect(report.simpleBreakdown.receipt.length).toBe(5)
+    expect(report.simpleBreakdown.receipt.at(-1)?.remainingBalance).toBe(
+      result.totals.optimisedMonthly,
+    )
+    expect(report.simpleBreakdown.researchChecks.length).toBeGreaterThanOrEqual(5)
+    expect(report.simpleBreakdown.headlineVerdict.length).toBeGreaterThan(20)
   })
 })
