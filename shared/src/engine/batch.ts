@@ -55,7 +55,21 @@ export function calculateBatchLever(
       const missRate = cache.writePerMillion ?? standardPerMillion
       const candidateRepeatedPerMillion =
         config.cacheHitRate * cache.readPerMillion + (1 - config.cacheHitRate) * missRate
-      if (candidateRepeatedPerMillion < standardPerMillion) {
+      const totalRepeatedTokens =
+        parsed.requestsPerMonth * parsed.averageInputTokens * parsed.repeatedPrefixShare
+      const normalTotalRepeatedCost = totalRepeatedTokens * (standardPerMillion / 1_000_000)
+      const tokenCachedTotalCost = totalRepeatedTokens * (candidateRepeatedPerMillion / 1_000_000)
+      const storageRate = cache.cacheStoragePerMillionPerHour ?? 0
+      const storageCost =
+        storageRate > 0
+          ? ((parsed.averageInputTokens * parsed.repeatedPrefixShare) / 1_000_000) *
+            storageRate *
+            config.cacheStorageHoursPerMonth
+          : 0
+
+      // Only treat repeated-prefix tokens as already discounted by caching when
+      // caching was actually net-positive after including explicit hourly storage.
+      if (tokenCachedTotalCost + storageCost < normalTotalRepeatedCost) {
         effectiveRepeatedPerMillion = candidateRepeatedPerMillion
       }
     }

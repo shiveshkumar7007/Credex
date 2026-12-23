@@ -92,4 +92,30 @@ describe('calculateBatchLever', () => {
     expect(batched.savings).toBeCloseTo(3.5, 10)
     expect(batched.costAfterBatch).toBeCloseTo(3.5, 10)
   })
+
+  it('applies full batch discount when explicit cache storage makes caching net-negative', () => {
+    // gemini-2.5-flash-lite at 100 reqs * 1000 in ($0.10/1M) = $0.01 list cost.
+    // Explicit storage ($1/1M/hr * 720h * 0.0008M = $0.576) overwhelms token savings -> cache clamped to $0.
+    // Batch (50% off full $0.01) must still save $0.005 cleanly.
+    const line = makeLine({
+      provider: 'google',
+      modelId: 'gemini-2.5-flash-lite',
+      requestsPerMonth: 100,
+      averageInputTokens: 1_000,
+      averageOutputTokens: 0,
+      repeatedPrefixShare: 0.8,
+      batchableShare: 1,
+    })
+    const cached = calculateCachingLever(line, 'gemini-2.5-flash-lite', 0.01, DEFAULT_ENGINE_CONFIG)
+    const batched = calculateBatchLever(
+      line,
+      'gemini-2.5-flash-lite',
+      cached.costAfterCaching,
+      DEFAULT_ENGINE_CONFIG,
+    )
+
+    expect(cached.savings).toBe(0)
+    expect(batched.savings).toBeCloseTo(0.005, 10)
+    expect(batched.costAfterBatch).toBeCloseTo(0.005, 10)
+  })
 })
