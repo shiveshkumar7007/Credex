@@ -410,8 +410,14 @@ export default function ResearchLab({ workload, result }: ResearchLabProps) {
                 const y = 16 + 124 - frac * 124
                 return (
                   <g key={frac}>
-                    <line x1={62} y1={y} x2={580} y2={y} stroke="#E6EAE1" />
-                    <text x={54} y={y + 4} textAnchor="end" fontSize="10" fill="#687166">
+                    <line x1={62} y1={y} x2={580} y2={y} stroke="var(--color-border)" />
+                    <text
+                      x={54}
+                      y={y + 4}
+                      textAnchor="end"
+                      fontSize="10"
+                      fill="var(--color-text-muted)"
+                    >
                       {CURRENCY_SHORT.format(maxCurveUsd * frac)}
                     </text>
                   </g>
@@ -419,7 +425,7 @@ export default function ResearchLab({ workload, result }: ResearchLabProps) {
               })}
               <polyline
                 fill="none"
-                stroke="#192019"
+                stroke="var(--color-text-primary)"
                 strokeWidth="2"
                 points={multiTurn.curve
                   .map((pt, i) => {
@@ -450,7 +456,7 @@ export default function ResearchLab({ workload, result }: ResearchLabProps) {
                     y={162}
                     textAnchor="middle"
                     fontSize="10"
-                    fill="#545D53"
+                    fill="var(--color-text-secondary)"
                   >
                     Turn {pt.turn}
                   </text>

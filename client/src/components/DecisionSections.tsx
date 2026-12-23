@@ -214,12 +214,12 @@ export default function DecisionSections({
               const y = padT + plotH - frac * plotH
               return (
                 <g key={frac}>
-                  <line x1={padL} y1={y} x2={chartW - padR} y2={y} stroke="#E6EAE1" />
+                  <line x1={padL} y1={y} x2={chartW - padR} y2={y} stroke="var(--color-border)" />
                   <text
                     x={padL - 8}
                     y={y + 4}
                     textAnchor="end"
-                    fill="#687166"
+                    fill="var(--color-text-muted)"
                     fontSize="10"
                     fontFamily="Inter, sans-serif"
                   >
@@ -231,7 +231,7 @@ export default function DecisionSections({
 
             <polyline
               fill="none"
-              stroke="#192019"
+              stroke="var(--color-text-primary)"
               strokeWidth="2"
               points={polyline(forecast.horizons.map((h) => h.baselineMonthly))}
             />
@@ -255,7 +255,7 @@ export default function DecisionSections({
                   cx={xForIndex(idx)}
                   cy={yForValue(point.baselineMonthly)}
                   r="3.5"
-                  fill="#192019"
+                  fill="var(--color-text-primary)"
                 />
                 <circle
                   cx={xForIndex(idx)}
@@ -267,7 +267,7 @@ export default function DecisionSections({
                   x={xForIndex(idx)}
                   y={chartH - 10}
                   textAnchor="middle"
-                  fill="#545D53"
+                  fill="var(--color-text-secondary)"
                   fontSize="10"
                   fontFamily="Inter, sans-serif"
                 >

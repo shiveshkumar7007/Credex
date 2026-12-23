@@ -193,15 +193,15 @@ export default function ParetoFrontierChart({
         </div>
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--color-text-secondary)]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block size-2.5 rounded-full border border-[#192019] bg-[#C8F169]" />
+            <span className="inline-block size-2.5 rounded-full border border-[var(--color-text-primary)] bg-[#C8F169]" />
             Recommended
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block size-2.5 rounded-full bg-[#192019]" />
+            <span className="inline-block size-2.5 rounded-full bg-[var(--color-text-primary)]" />
             Current
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block size-2.5 rounded-full border-2 border-[#85B832] bg-white" />
+            <span className="inline-block size-2.5 rounded-full border-2 border-[#85B832] bg-[var(--color-bg-main)]" />
             Pareto-optimal
           </span>
         </div>
@@ -219,12 +219,12 @@ export default function ParetoFrontierChart({
             const label = tierNum === 1 ? 'Small' : tierNum === 2 ? 'Mid' : 'Frontier'
             return (
               <g key={tierNum}>
-                <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="#E6EAE1" />
+                <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="var(--color-border)" />
                 <text
                   x={padL - 10}
                   y={y + 4}
                   textAnchor="end"
-                  fill="#545D53"
+                  fill="var(--color-text-secondary)"
                   fontSize="11"
                   fontWeight="600"
                   fontFamily="Inter, sans-serif"
@@ -244,14 +244,14 @@ export default function ParetoFrontierChart({
                   y1={padT}
                   x2={x}
                   y2={height - padB}
-                  stroke="#F2F4EF"
+                  stroke="var(--color-bg-tertiary)"
                   strokeDasharray="3 3"
                 />
                 <text
                   x={x}
                   y={height - 20}
                   textAnchor="middle"
-                  fill="#687166"
+                  fill="var(--color-text-muted)"
                   fontSize="10"
                   fontFamily="Inter, sans-serif"
                 >
@@ -293,12 +293,16 @@ export default function ParetoFrontierChart({
             const fill = point.isRecommended
               ? '#C8F169'
               : point.isCurrent
-                ? '#192019'
+                ? 'var(--color-text-primary)'
                 : point.isPareto
-                  ? '#FFFFFF'
-                  : '#CFD6C8'
+                  ? 'var(--color-bg-main)'
+                  : 'var(--color-border-strong)'
             const stroke =
-              point.isRecommended || isSelected ? '#192019' : point.isPareto ? '#85B832' : '#9AA396'
+              point.isRecommended || isSelected
+                ? 'var(--color-text-primary)'
+                : point.isPareto
+                  ? '#85B832'
+                  : 'var(--color-text-muted)'
             return (
               <g
                 key={point.modelId}

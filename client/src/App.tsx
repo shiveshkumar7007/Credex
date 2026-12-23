@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_ENGINE_CONFIG, calculateEngine, modelPricing } from '@credex/shared'
 import type { EngineResult, Provider, PublicReportResponse, WorkloadLine } from '@credex/shared'
-import { BrandMark, LayersIcon } from './components/Icons'
+import { BrandMark, LayersIcon, MoonIcon, SunIcon } from './components/Icons'
 import CatalogBrowser from './components/CatalogBrowser'
 import IntakeBox from './components/IntakeBox'
 import ResultsView from './components/ResultsView'
@@ -54,7 +54,23 @@ function getSharedReportIdFromPath(pathname: string): string | null {
   return match?.[1] ?? null
 }
 
+const THEME_STORAGE_KEY = 'tokenledger.theme.v1'
+
+function getInitialTheme(): 'light' | 'dark' {
+  if (typeof window === 'undefined') return 'light'
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
+    if (saved === 'dark' || saved === 'light') {
+      return saved
+    }
+  } catch {
+    // Ignore storage access errors in restricted contexts.
+  }
+  return 'light'
+}
+
 function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
   const [sharedReportId, setSharedReportId] = useState<string | null>(() =>
     typeof window !== 'undefined' ? getSharedReportIdFromPath(window.location.pathname) : null,
   )
@@ -84,6 +100,19 @@ function App() {
       model.standard.source.checkedOn > latest ? model.standard.source.checkedOn : latest,
     '2026-12-17',
   )
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.theme = theme
+    }
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(THEME_STORAGE_KEY, theme)
+      }
+    } catch {
+      // Ignore storage quota/security exceptions.
+    }
+  }, [theme])
 
   useEffect(() => {
     let active = true
@@ -216,9 +245,25 @@ function App() {
             )}
           </nav>
 
-          <span className="tl-badge whitespace-nowrap">
-            Rates checked <strong className="font-semibold">{latestCheckedDate}</strong>
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="tl-badge hidden whitespace-nowrap sm:inline-flex">
+              Rates checked <strong className="font-semibold">{latestCheckedDate}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              aria-pressed={theme === 'dark'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="tl-btn-secondary min-h-[34px] gap-1.5 px-2.5 text-xs"
+            >
+              {theme === 'dark' ? (
+                <SunIcon className="size-3.5" />
+              ) : (
+                <MoonIcon className="size-3.5" />
+              )}
+              <span className="hidden sm:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            </button>
+          </div>
         </div>
       </header>
 

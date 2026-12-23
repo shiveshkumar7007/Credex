@@ -44,4 +44,23 @@ describe('App shell, end-to-end calculation, and provider restriction flow', () 
     expect(screen.getByText(/Restricted to current provider/i)).toBeInTheDocument()
     expect(screen.queryByText('$14.40')).not.toBeInTheDocument()
   })
+
+  it('toggles dark mode on and off from the navbar and persists the preference', () => {
+    render(<App />)
+    const toggle = screen.getByRole('button', { name: /Switch to dark mode/i })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(document.documentElement.dataset.theme).toBe('light')
+
+    fireEvent.click(toggle)
+    expect(screen.getByRole('button', { name: /Switch to light mode/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(window.localStorage.getItem('tokenledger.theme.v1')).toBe('dark')
+
+    fireEvent.click(screen.getByRole('button', { name: /Switch to light mode/i }))
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(window.localStorage.getItem('tokenledger.theme.v1')).toBe('light')
+  })
 })

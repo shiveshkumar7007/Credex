@@ -92,7 +92,10 @@ export default function LeverChart({ perLever, totalMonthlySavings }: LeverChart
             Architectural optimisation
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className="inline-block size-2.5 rounded-[2px] bg-[#192019]" />
+            <span
+              aria-hidden="true"
+              className="inline-block size-2.5 rounded-[2px] bg-[var(--color-text-primary)]"
+            />
             Committed capacity (assumed)
           </span>
         </div>
@@ -114,14 +117,14 @@ export default function LeverChart({ perLever, totalMonthlySavings }: LeverChart
                   y1={topPad - 4}
                   x2={x}
                   y2={svgHeight - bottomPad}
-                  stroke="#E6EAE1"
+                  stroke="var(--color-border)"
                   strokeWidth="1"
                 />
                 <text
                   x={x}
                   y={svgHeight - 8}
                   textAnchor={fraction === 0 ? 'start' : fraction === 1 ? 'end' : 'middle'}
-                  fill="#687166"
+                  fill="var(--color-text-muted)"
                   fontSize="10"
                   fontFamily="Inter, sans-serif"
                 >
@@ -147,7 +150,7 @@ export default function LeverChart({ perLever, totalMonthlySavings }: LeverChart
                 <text
                   x="0"
                   y={y + 21}
-                  fill={entry.isMeterline ? '#192019' : '#192019'}
+                  fill="var(--color-text-primary)"
                   fontSize="12"
                   fontWeight={entry.isMeterline ? '600' : '500'}
                   fontFamily="Inter, sans-serif"
@@ -160,8 +163,8 @@ export default function LeverChart({ perLever, totalMonthlySavings }: LeverChart
                   width={maxBarWidth}
                   height="22"
                   rx="4"
-                  fill="#F7F9F4"
-                  stroke="#E6EAE1"
+                  fill="var(--color-bg-secondary)"
+                  stroke="var(--color-border)"
                 />
                 {barWidth > 0 ? (
                   <rect
@@ -170,15 +173,15 @@ export default function LeverChart({ perLever, totalMonthlySavings }: LeverChart
                     width={barWidth}
                     height="22"
                     rx="4"
-                    fill={entry.isMeterline ? '#192019' : '#C8F169'}
-                    stroke={entry.isMeterline ? '#192019' : '#85B832'}
+                    fill={entry.isMeterline ? 'var(--color-text-primary)' : '#C8F169'}
+                    stroke={entry.isMeterline ? 'var(--color-text-primary)' : '#85B832'}
                     strokeWidth="1"
                   />
                 ) : null}
                 <text
                   x={barStartX + maxBarWidth + 12}
                   y={y + 21}
-                  fill="#192019"
+                  fill="var(--color-text-primary)"
                   fontSize="11.5"
                   fontWeight="600"
                   fontFamily="Inter, sans-serif"
