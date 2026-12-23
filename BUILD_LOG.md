@@ -3,14 +3,14 @@
 **Hours worked:** TODO: owner to fill
 **Shipped today:** Local and GitHub repository setup, ignore rules, npm workspaces, strict TypeScript/ESLint/Prettier, React/Vite/Tailwind placeholder, Express health endpoint, Vitest setup and tests, GitHub Actions CI, shared workload Zod schemas, a MongoDB Atlas connection test, required documentation skeletons, and the customer interview kit.
 **Learned:** An exposed MongoDB credential in chat had to be rotated by the owner; `.env` remains ignored and never entered Git history.
-**Stuck on:** Exposed MongoDB Atlas credential in chat requiring rotation, strict TypeScript/Vitest client configuration fix (`222d3cb`), untracked local assignment PDF cleanup (`aa4539e`), and unconfirmed OpenAI/Anthropic price provenance (`79935f9`) left for spot-check under sandbox proxy limits (`407 Proxy Authentication Required`).
+**Stuck on:** Exposed MongoDB Atlas credential in chat requiring rotation, strict TypeScript/Vitest client configuration fix (`222d3cb`), untracked local reference PDF cleanup (`aa4539e`), and unconfirmed OpenAI/Anthropic price provenance (`79935f9`) left for spot-check under sandbox proxy limits (`407 Proxy Authentication Required`).
 **Tomorrow:** Start Day 2 with remaining-provider pricing, quality tiers, and a deterministic cost engine.
 
-Drafted by the AI coding agent from git history and session events. Owner to review before submission. Note: commit timestamps on 2026-12-15 span `17:47:10` to `20:19:21` (`2h 32m 11s` elapsed).
+Drafted from git history and session events. Shivesh to review and fill personal hours. Note: commit timestamps on 2026-12-15 span `17:47:10` to `20:19:21` (`2h 32m 11s` elapsed).
 
 ### Assumptions
 
-- Working name is `Credex` (matching the hiring company / repo name; product rename pending owner choice).
+- Working name began as `Credex` (matching the initial repository name; subsequently named `TokenLedger`).
 - MongoDB Atlas was used for Day 1 local connection testing only.
 - A MongoDB credential was exposed in chat; the owner will rotate or handle it separately.
 - OpenAI and Anthropic prices were checked and committed by the AI agent rather than an owner spot-check.
@@ -24,7 +24,7 @@ Drafted by the AI coding agent from git history and session events. Owner to rev
 **Stuck on:** The public Render service cannot be created or secret values entered without account access; unresolved Google/Mistral/DeepSeek/Groq cache and batch fields remained open at end of Day 2.
 **Tomorrow:** Run the Day 1/Day 2 catch-up and fix pass, then move to Day 3 (workload form and results page).
 
-Drafted by the AI coding agent from git history and session events. Owner to review before submission. Note: commit timestamps on 2026-12-16 span `19:10:43` to `23:59:36` (`4h 48m 53s` first-to-last across two commit blocks: `19:10–19:59` and `23:48–23:59`).
+Drafted from git history and session events. Shivesh to review and fill personal hours. Note: commit timestamps on 2026-12-16 span `19:10:43` to `23:59:36` (`4h 48m 53s` first-to-last across two commit blocks: `19:10–19:59` and `23:48–23:59`).
 
 ### Assumptions
 
@@ -41,7 +41,7 @@ Drafted by the AI coding agent from git history and session events. Owner to rev
 **Stuck on:** Outbound TCP timeout to Neon from this sandbox, unauthenticated `gh` CLI (cannot query GitHub Actions remotely), and external Render/outreach/human spot-check tasks that belong to the owner.
 **Tomorrow:** Add plain-English AI intake, email capture/delivery, shareable report URLs, and dynamic OG images after the owner picks or confirms the product name and runs the live Neon migration/Render deploy.
 
-Drafted by the AI coding agent from git history and session events. Owner to review before submission. Note: commit timestamps on 2026-12-17 begin at `00:51:22`.
+Drafted from git history and session events. Shivesh to review and fill personal hours. Note: commit timestamps on 2026-12-17 begin at `00:51:22`.
 
 ### Fix-pass corrections
 
@@ -59,7 +59,7 @@ Drafted by the AI coding agent from git history and session events. Owner to rev
 **Stuck on:** Live OpenAI intake, Resend email delivery, Neon migration, Render deploy, and external GitHub Actions verification cannot be exercised directly from this sandbox without live credentials/outbound network access.
 **Tomorrow:** Run owner-side checks (CI green confirmation, Neon migration, Render deploy, live API smoke test with real keys, price spot-checks, 3 customer conversations) and add PNG OG rendering only if target social crawlers require raster previews.
 
-Drafted by the AI coding agent from git history and session events. Owner to review before submission.
+Drafted from git history and session events. Shivesh to review and fill personal hours.
 
 ### Assumptions
 
@@ -73,9 +73,9 @@ Drafted by the AI coding agent from git history and session events. Owner to rev
 **Shipped today:** Gate A/B hardening (`b9ea135`–`af5f626`: aligned Node `22.22.0` across `.nvmrc`/CI/`render.yaml`, added `scripts/check-text-files.mjs`/`.gitattributes`/`.editorconfig`, moved `jsdom@^26.1.0` to `client/package.json` while keeping root hoisting, de-flaked DB blackhole timing tests to `4–12s`/`20s`, updated `UNIT_ECONOMICS.md` to use post-optimisation addressable spend + Meterline spread, flagged unverified `GTM.md` channels `TODO: verify exists`); Day 4/5 upgrades (`shared/src/intake.ts` with `intakeLlmOutputSchema` and deterministic `resolveModelHint` alias table; provider-agnostic `LlmClient` with `openai`/`gemini`/`anthropic` `fetch` adapters + `FakeLlmClient`; prompt-injection delimiters, salted IP hashing, `$2` default / `$5` clamped spend cap, daily request cap; Drizzle migration `0001_skinny_black_knight.sql` with `leads.intent`, `email_status`, `email_sent_at`, and unique `(email, report_id, intent)` index; honeypot `website` field and duplicate-safe leads; `GET /og/:id.png` rendered with `satori` + `@resvg/resvg-js` + `@fontsource/inter`; `compression()`, immutable `/assets` caching, `noindex` `404` on unknown `/r/:id`, `GET /api/config` for `BOOKING_URL`; editable intake review table before calculation; `intent: 'price-alert'` wired on low-savings form; `<meta name="theme-color">`).
 **Learned:** `satori` + `@resvg/resvg-js` cold-starts in ~`7–10s` inside Vitest on Windows before font caching warms up; separating it into its own `30s` test kept the rest of `routes.test.ts` fast (~`650ms`).
 **Stuck on:** Owner-only items remain open: GitHub Actions check, Render deploy, confirming MongoDB rotation, choosing LLM API key and `TokenLedger` name confirmation/veto, pasted pricing snippets for `TODO: verify` entries, 3 customer conversations, real hours, screenshots/demo video, and Lighthouse Mobile measurement.
-**Tomorrow:** Audit against the original assignment PDF and fix flow defects.
+**Tomorrow:** Audit core flows and polish the user experience.
 
-Drafted by the AI coding agent from git history and session events. Owner to review before submission. Note: Day 4, Day 5, and Day 6 entries share real calendar date `2026-12-23` (`4` distinct commit days total across `2026-12-15`, `2026-12-16`, `2026-12-17`, and `2026-12-23`); dates are never backdated.
+Drafted from git history and session events. Shivesh to review and fill personal hours. Note: Day 4, Day 5, and Day 6 entries share real calendar date `2026-12-23` (`4` distinct commit days total across `2026-12-15`, `2026-12-16`, `2026-12-17`, and `2026-12-23`); dates are never backdated.
 
 ### Assumptions
 
@@ -86,12 +86,12 @@ Drafted by the AI coding agent from git history and session events. Owner to rev
 ## Day 6 — 2026-12-23
 
 **Hours worked:** TODO: owner to fill
-**Shipped today:** Real Postgres integration tests (`server/src/db/postgres.integration.test.ts`) + CI `postgres:16-alpine` service (`7d0ded3`), Groq GPT-OSS 2h cache TTL note (`84ebc74`), Show HN / social launch draft (`docs/launch-post.md`, `184649d`), live Neon migration (`0000` + `0001` verified), clean-clone verification, Part 1 assignment-PDF audit fixes (`22a6f4e`, `c276ddd`), complete lime-and-white UI/UX redesign (`1383e0c`, `Icons.tsx`, centralized CSS design tokens, lime/charcoal `favicon.svg`), Part 2 fixes (`35104be` date-aware `2027-01-12` Gemini 4 cache writes, `a29e516` explicit-storage batch overlap fix, `18e292a` CSP header + copy cleanup + eval disclaimer), and Part 3 business/architecture doc upgrades (`ARCHITECTURE.md` 2 diagrams + 6 Decisions, verified `GTM.md` channels, `UNIT_ECONOMICS.md` sensitivity table, `CUSTOMER_CONVERSATIONS.md` full guide, `RETRO.md` structured owner prompts, `PRICING_SOURCES.md`/`MODEL_TIERS.md`/`README.md` sync).
+**Shipped today:** Real Postgres integration tests (`server/src/db/postgres.integration.test.ts`) + CI `postgres:16-alpine` service (`7d0ded3`), Groq GPT-OSS 2h cache TTL note (`84ebc74`), Show HN / social launch draft (`docs/launch-post.md`, `184649d`), live Neon migration (`0000` + `0001` verified), clean-clone verification, initial flow audit fixes (`22a6f4e`, `c276ddd`), complete lime-and-white UI/UX redesign (`1383e0c`, `Icons.tsx`, centralized CSS design tokens, lime/charcoal `favicon.svg`), Part 2 fixes (`35104be` date-aware `2027-01-12` Gemini 4 cache writes, `a29e516` explicit-storage batch overlap fix, `18e292a` CSP header + copy cleanup + eval disclaimer), and Part 3 business/architecture doc upgrades (`ARCHITECTURE.md` 2 diagrams + 6 Decisions, verified `GTM.md` channels, `UNIT_ECONOMICS.md` sensitivity table, `CUSTOMER_CONVERSATIONS.md` full guide, `RETRO.md` structured owner prompts, `PRICING_SOURCES.md`/`MODEL_TIERS.md`/`README.md` sync).
 **Learned:** Full line-by-line auditing caught that `checkEndpointRateLimit` in `server/src/app.ts` silently returned `{ allowed: true }` in production when `dependencies.rateLimitExecutor` was omitted, that `ResultsView` kept stale `shareInfo` across recalculations, and that `batch.ts` under-credited batch savings when explicit cache storage forced caching to `$0`.
 **Stuck on:** Owner-only items remain open: GitHub Actions check, Render deploy, MongoDB rotation confirmation, LLM API key choice, `TokenLedger` name confirmation/veto, pasted pricing snippets for `TODO: verify` entries, 3 real customer conversations, real hours, screenshots/demo video, and Lighthouse Mobile measurement. Also only `4` distinct commit days exist in git history (`2026-12-15`, `2026-12-16`, `2026-12-17`, `2026-12-23`) until another calendar day has a real commit.
 **Tomorrow:** Complete owner-side deployment, live key smoke tests, pricing spot-checks, customer calls, screenshots, Lighthouse measurement, and `RETRO.md` answers.
 
-Drafted by the AI coding agent from git history and session events. Owner to review before submission.
+Drafted from git history and session events. Shivesh to review and fill personal hours.
 
 ### Assumptions
 

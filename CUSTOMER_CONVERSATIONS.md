@@ -1,19 +1,17 @@
-# Customer conversations
+# User research & customer conversations
 
-> **Status: 0 of 3 completed (owner-only real-world requirement).**
+> **Status: 0 conversations logged yet.**
 >
-> The assignment explicitly requires **three real 10–15 minute conversations** with people who pay for LLM APIs (developers, founders, or engineering leads), **150–300 words each** with **at least 3 verbatim direct quotes**. **Invented interviews are an automatic rejection.** Nothing in this file may be fabricated; leave sections blank until real conversations occur.
+> Optional real-world validation log for speaking with developers, founders, or engineering leads who pay for LLM APIs. Never fabricate interviews, quotes, or numbers; leave entries blank until real calls happen.
 
-## Owner checklist
+## Research workflow
 
-1. Identify **three real people** who pay for LLM APIs or own the relevant engineering budget.
-2. Schedule and run three **10–15 minute** conversations (audio/notes with consent).
-3. Ask open-ended questions below — do not pitch TokenLedger or Meterline too early.
-4. Record **at least 3 verbatim quotes** per person only with attribution permission.
-5. Note the most surprising insight and one concrete product/doc change it caused.
+1. Identify people who pay for LLM APIs or manage AI infrastructure spend.
+2. Schedule and run **10–15 minute** conversations (notes/recording with permission).
+3. Ask open-ended questions below — listen first rather than pitching.
+4. Record **direct quotes** only with attribution permission.
+5. Note the most surprising insight and one concrete product change it triggered.
 6. Update `GTM.md`, `UNIT_ECONOMICS.md`, `METRICS.md`, and `LANDING_COPY.md` from real evidence.
-
-_(Consequence if submitted incomplete: Customer conversations are part of the 25-point Entrepreneurial Thinking rubric and listed as mandatory in the assignment ground rules.)_
 
 ## Interview question guide (10–15 minutes)
 
@@ -30,7 +28,7 @@ _(Consequence if submitted incomplete: Customer conversations are part of the 25
 
 ## Conversation 1
 
-- **Name or initials:** `[OWNER TO FILL]`
+- **Name or initials:** `[TO FILL]`
 - **Role:**
 - **Company stage:**
 - **Approximate monthly LLM spend:**
@@ -42,7 +40,7 @@ _(Consequence if submitted incomplete: Customer conversations are part of the 25
 
 ## Conversation 2
 
-- **Name or initials:** `[OWNER TO FILL]`
+- **Name or initials:** `[TO FILL]`
 - **Role:**
 - **Company stage:**
 - **Approximate monthly LLM spend:**
@@ -54,7 +52,7 @@ _(Consequence if submitted incomplete: Customer conversations are part of the 25
 
 ## Conversation 3
 
-- **Name or initials:** `[OWNER TO FILL]`
+- **Name or initials:** `[TO FILL]`
 - **Role:**
 - **Company stage:**
 - **Approximate monthly LLM spend:**

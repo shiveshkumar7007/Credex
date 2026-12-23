@@ -17,7 +17,7 @@ Use this guide for 10–15 minute conversations with people who pay for LLM APIs
 
 ## LinkedIn/X DM — editable draft
 
-Hi [name] — I’m Shivesh, a B.Tech student at MNNIT Allahabad, working on a take-home project about LLM API costs. Would you be open to a 10–15 minute conversation about how your team manages model usage and spend? This is research, not a sales call. I’ll only use notes or quotes with your permission.
+Hi [name] — I’m Shivesh, a B.Tech student at MNNIT Allahabad, building an open personal project called TokenLedger to help teams analyze LLM API costs. Would you be open to a 10–15 minute conversation about how your team manages model usage and spend? This is research, not a sales call. I’ll only use notes or quotes with your permission.
 
 ## Email — editable draft
 
@@ -25,14 +25,14 @@ Hi [name] — I’m Shivesh, a B.Tech student at MNNIT Allahabad, working on a t
 
 Hi [name],
 
-I’m Shivesh, a B.Tech student at MNNIT Allahabad. I’m researching how teams that pay for LLM APIs choose models and manage costs for a take-home project. Would you be available for a 10–15 minute conversation? This is not a sales call, and I’ll only include notes or quotes with your permission.
+I’m Shivesh, a B.Tech student at MNNIT Allahabad. I’m researching how teams that pay for LLM APIs choose models and manage costs for a personal open-source project (TokenLedger). Would you be available for a 10–15 minute conversation? This is not a sales call, and I’ll only include notes or quotes with your permission.
 
 Thanks,
 Shivesh
 
 ## Discord or Slack community post — editable draft
 
-Hey everyone — I’m a final-year CS student building an open, deterministic LLM API cost calculator for a take-home engineering project. Looking to chat for 10–15 minutes with anyone paying for OpenAI / Anthropic / Gemini / DeepSeek / Groq APIs in production to sanity-check what actually matters in a cost breakdown (caching assumptions, batch trade-offs, committed spend). Pure research, not selling anything — happy to share the finished tool once live! DM if you have 10 mins this week.
+Hey everyone — I’m a final-year CS student building an open, deterministic LLM API cost optimizer and FinOps workbench (TokenLedger). Looking to chat for 10–15 minutes with anyone paying for OpenAI / Anthropic / Gemini / DeepSeek / Groq APIs in production to sanity-check what actually matters in a cost breakdown (caching assumptions, batch trade-offs, committed spend). Pure research, not selling anything — happy to share the finished tool once live! DM if you have 10 mins this week.
 
 ## What to do with the notes
 

@@ -1,6 +1,6 @@
 # Go-to-market plan (TokenLedger -> Meterline)
 
-> **Evidence labels:** `[FACT]` = assignment brief; `[VERIFIED]` = community/newsletter confirmed active via search on 2026-12-23; `[HYPOTHESIS]` / `[ASSUMPTION]` = unvalidated estimate awaiting the 3 real customer calls in `CUSTOMER_CONVERSATIONS.md`.
+> **Evidence labels:** `[VERIFIED]` = community/newsletter confirmed active via search on 2026-12-23; `[HYPOTHESIS]` / `[ASSUMPTION]` = unvalidated estimate awaiting real user conversations in `CUSTOMER_CONVERSATIONS.md`.
 
 ## Exact target user & trigger moment
 

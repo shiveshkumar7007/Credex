@@ -1,10 +1,10 @@
 # Unit economics (TokenLedger -> Meterline)
 
-> **Hypothetical planning model.** Every dollar figure, discount, margin, and conversion rate below is an **assumption**, not verified Meterline commercial terms or observed usage. **Owner must review after the 3 customer calls in `CUSTOMER_CONVERSATIONS.md`.**
+> **Hypothetical planning model.** Every dollar figure, discount, margin, and conversion rate below is an **illustrative assumption**, not verified commercial terms or observed usage.
 
 ## Baseline workload & hypothetical revenue model
 
-The assignment states Meterline sells committed-use API capacity at a discount and assumes **20% off list price** inside the optimizer. It does _not_ state Meterline's wholesale cost or margin. For modeling only:
+This model explores how a committed-capacity partner (modeled here as Meterline) could layer an assumed **20% off list price** on top of TokenLedger's architectural savings. Wholesale costs and margins are hypothetical:
 
 - **Pre-optimisation customer spend `[ASSUMPTION]`:** `$30,000/mo` (`$360,000/yr`)
 - **Architectural optimisation reduction `[ASSUMPTION]`:** `50%` via downgrade, caching, batching, and routing _before_ Meterline's discount
