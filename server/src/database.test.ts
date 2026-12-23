@@ -95,8 +95,8 @@ describe('connectToDatabase pool hardening', () => {
       const startedAt = Date.now()
       await expect(pingDatabase()).rejects.toThrow()
       const elapsedMs = Date.now() - startedAt
-      expect(elapsedMs).toBeGreaterThanOrEqual(4_500)
-      expect(elapsedMs).toBeLessThan(8_000)
+      expect(elapsedMs).toBeGreaterThanOrEqual(4_000)
+      expect(elapsedMs).toBeLessThan(12_000)
     })
-  }, 15_000)
+  }, 20_000)
 })

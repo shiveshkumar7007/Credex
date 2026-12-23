@@ -8,7 +8,7 @@ export default mergeConfig(
       environment: 'jsdom',
       setupFiles: ['./src/test-setup.ts'],
       include: ['src/**/*.test.tsx'],
-      testTimeout: 30_000,
+      testTimeout: 15_000,
     },
   }),
 )

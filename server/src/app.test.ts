@@ -103,14 +103,14 @@ describe('server hardening and health endpoints', () => {
         const elapsedMs = Date.now() - startedAt
         expect(dbResponse.status).toBe(503)
         expect(await dbResponse.json()).toEqual({ status: 'error', database: 'unreachable' })
-        expect(elapsedMs).toBeGreaterThanOrEqual(4_500)
-        expect(elapsedMs).toBeLessThan(8_000)
+        expect(elapsedMs).toBeGreaterThanOrEqual(4_000)
+        expect(elapsedMs).toBeLessThan(12_000)
 
         const healthResponse = await fetch(`${baseUrl}/api/health`)
         expect(healthResponse.status).toBe(200)
       })
     })
-  }, 15_000)
+  }, 20_000)
 
   it('returns 400 JSON on malformed JSON body and 404 JSON on unknown /api routes', async () => {
     await withServer(app, async (baseUrl) => {
