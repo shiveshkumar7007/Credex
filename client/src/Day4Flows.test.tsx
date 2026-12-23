@@ -27,65 +27,84 @@ const sampleLine = {
   },
 }
 
+const mappedIntakeLine = {
+  ...sampleLine,
+  modelHint: 'GPT-4-class',
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
   window.localStorage.clear()
   window.history.pushState({}, '', '/')
 })
 
-describe('Day 4 client flows', () => {
+describe('Day 4 & Day 5 client flows', () => {
   it('shows honest fallback notice when AI intake is disabled', async () => {
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            error: 'Plain-English AI intake is currently disabled on this server.',
-            reason: 'ai-disabled',
-          }),
-          { status: 503, headers: { 'Content-Type': 'application/json' } },
-        ),
-    )
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/config') {
+        return new Response(JSON.stringify({ aiEnabled: false, bookingUrl: null }), {
+          status: 200,
+        })
+      }
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          reason: 'ai-disabled',
+          message: 'Plain-English AI intake is currently disabled on this server.',
+        }),
+        { status: 503, headers: { 'Content-Type': 'application/json' } },
+      )
+    })
     vi.stubGlobal('fetch', fetchMock)
 
     render(<App />)
 
     fireEvent.change(screen.getByLabelText(/Plain-English workload description/i), {
-      target: { value: 'Support bot with 40k chats per month on GPT-6.2 Sol' },
+      target: { value: 'Support bot with 40k chats per month on GPT-4-class' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /Extract into form/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Fill form from description/i }))
 
     expect(
       await screen.findByText(/Plain-English AI intake is currently disabled/i),
     ).toBeInTheDocument()
   })
 
-  it('loads extracted lines with inferred badges and clears badges when edited', async () => {
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            lines: [sampleLine],
-            notes: ['Assumed typical chat token counts.'],
-            modelUsed: 'gpt-4o-mini',
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
-    )
+  it('shows editable review table with inferred badges before confirming into the form', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/config') {
+        return new Response(JSON.stringify({ aiEnabled: true, bookingUrl: null }), {
+          status: 200,
+        })
+      }
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          lines: [mappedIntakeLine],
+          assumptions: ['Mapped GPT-4-class to gpt-6.2-sol.'],
+          confidence: 'medium',
+          modelUsed: 'fake-intake-model',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    })
     vi.stubGlobal('fetch', fetchMock)
 
     render(<App />)
 
     fireEvent.change(screen.getByLabelText(/Plain-English workload description/i), {
-      target: { value: 'Support bot with 40k chats per month on GPT-6.2 Sol' },
+      target: { value: 'Support bot with 40k chats per month on GPT-4-class' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /Extract into form/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Fill form from description/i }))
 
+    expect(await screen.findByText(/Review extracted lines/i)).toBeInTheDocument()
+    expect(screen.getByText(/Mapped GPT-4-class to gpt-6.2-sol/i)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Estimated savings report/i })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & load into form/i }))
     expect(await screen.findByText(/Inferred by AI — review:/i)).toBeInTheDocument()
-    expect(screen.getByText(/Assumed typical chat token counts/i)).toBeInTheDocument()
 
     const inputTokens = screen.getByLabelText(/Average input tokens/i)
     fireEvent.change(inputTokens, { target: { value: '1500' } })
-
     expect(screen.getByText(/Inferred by AI — review:/i).textContent).not.toContain('Input tokens')
   })
 
@@ -96,6 +115,7 @@ describe('Day 4 client flows', () => {
         return new Response(
           JSON.stringify({
             id: 'share_report_00000001',
+            url: 'http://localhost/r/share_report_00000001',
             sharePath: '/r/share_report_00000001',
             result,
           }),
@@ -107,6 +127,7 @@ describe('Day 4 client flows', () => {
           JSON.stringify({
             leadId: 'lead_record_000000001',
             saved: true,
+            duplicate: false,
             emailSent: false,
             emailStatus: 'disabled',
           }),
@@ -136,18 +157,22 @@ describe('Day 4 client flows', () => {
     const result = calculateEngine([sampleLine])
     window.history.pushState({}, '', '/r/share_report_00000009')
 
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            id: 'share_report_00000009',
-            workload: [sampleLine],
-            result,
-            createdAt: '2026-12-23T12:00:00.000Z',
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
-    )
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/config') {
+        return new Response(JSON.stringify({ aiEnabled: false, bookingUrl: null }), {
+          status: 200,
+        })
+      }
+      return new Response(
+        JSON.stringify({
+          id: 'share_report_00000009',
+          workload: [sampleLine],
+          result,
+          createdAt: '2026-12-23T12:00:00.000Z',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    })
     vi.stubGlobal('fetch', fetchMock)
 
     render(<App />)

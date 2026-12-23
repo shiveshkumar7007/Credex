@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_ENGINE_CONFIG, calculateEngine } from '@credex/shared'
 import type { WorkloadLine } from '@credex/shared'
 import ResultsView from './components/ResultsView'
@@ -83,25 +83,46 @@ describe('ResultsView', () => {
     )
   })
 
-  it('renders honest lowSavings state with UI-only price-drop email preview', () => {
-    const lowResult = calculateEngine(
-      [
-        makeLine({
-          provider: 'mistral',
-          modelId: 'ministral-3b-2512',
-          requestsPerMonth: 50_000,
-          averageInputTokens: 500,
-          averageOutputTokens: 100,
-          qualityRequirement: 'cheapest-that-works',
-          repeatedPrefixShare: 0,
-          batchableShare: 0,
-        }),
-      ],
-      DEFAULT_ENGINE_CONFIG,
-    )
+  it('renders honest lowSavings state and submits price-drop alert as intent price-alert', async () => {
+    const lowLine = makeLine({
+      provider: 'mistral',
+      modelId: 'ministral-3b-2512',
+      requestsPerMonth: 50_000,
+      averageInputTokens: 500,
+      averageOutputTokens: 100,
+      qualityRequirement: 'cheapest-that-works',
+      repeatedPrefixShare: 0,
+      batchableShare: 0,
+    })
+    const lowResult = calculateEngine([lowLine], DEFAULT_ENGINE_CONFIG)
     expect(lowResult.lowSavings).toBe(true)
 
-    render(<ResultsView result={lowResult} />)
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/reports') {
+        return new Response(
+          JSON.stringify({
+            id: 'low_report_0000000001',
+            url: 'http://localhost/r/low_report_0000000001',
+            sharePath: '/r/low_report_0000000001',
+            result: lowResult,
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          leadId: 'alert_lead_0000000001',
+          saved: true,
+          duplicate: false,
+          emailSent: false,
+          emailStatus: 'disabled',
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(<ResultsView result={lowResult} workload={[lowLine]} />)
 
     expect(screen.getByText(/Savings under \$50\/month/i)).toBeInTheDocument()
 
@@ -109,7 +130,11 @@ describe('ResultsView', () => {
     fireEvent.change(emailInput, { target: { value: 'eng@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: /Notify me/i }))
 
-    expect(screen.getByText(/UI preview only/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Price-drop alert saved/i)).toBeInTheDocument()
+    const leadCall = fetchMock.mock.calls.find((call) => call[0] === '/api/leads') as
+      [string, RequestInit] | undefined
+    expect(String(leadCall?.[1]?.body)).toContain('"intent":"price-alert"')
+    vi.unstubAllGlobals()
   })
 
   it('renders honest alreadyEfficient state without invented optimisation savings', () => {

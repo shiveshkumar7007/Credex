@@ -1,11 +1,12 @@
 import {
   createLeadResponseSchema,
   createReportResponseSchema,
-  intakeResponseSchema,
+  intakeErrorResponseSchema,
+  intakeSuccessResponseSchema,
   publicReportResponseSchema,
   type CreateLeadResponse,
   type CreateReportResponse,
-  type IntakeResponse,
+  type IntakeSuccessResponse,
   type LeadInput,
   type Provider,
   type PublicReportResponse,
@@ -17,33 +18,71 @@ export type ApiResult<T> =
 
 async function parseErrorBody(response: Response): Promise<{ error: string; reason?: string }> {
   try {
-    const body = (await response.json()) as { error?: unknown; reason?: unknown }
+    const raw = (await response.json()) as {
+      error?: unknown
+      message?: unknown
+      reason?: unknown
+    }
+    const text =
+      typeof raw.message === 'string' && raw.message.trim().length > 0
+        ? raw.message
+        : typeof raw.error === 'string' && raw.error.trim().length > 0
+          ? raw.error
+          : `Request failed with status ${response.status}.`
     return {
-      error:
-        typeof body.error === 'string' && body.error.trim().length > 0
-          ? body.error
-          : `Request failed with status ${response.status}.`,
-      ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
+      error: text,
+      ...(typeof raw.reason === 'string' ? { reason: raw.reason } : {}),
     }
   } catch {
     return { error: `Request failed with status ${response.status}.` }
   }
 }
 
+export async function fetchPublicConfig(): Promise<{
+  aiEnabled: boolean
+  bookingUrl: string | null
+}> {
+  try {
+    const response = await fetch('/api/config')
+    if (!response.ok) return { aiEnabled: false, bookingUrl: null }
+    const data = (await response.json()) as { aiEnabled?: unknown; bookingUrl?: unknown }
+    return {
+      aiEnabled: data.aiEnabled === true,
+      bookingUrl:
+        typeof data.bookingUrl === 'string' && data.bookingUrl.trim() ? data.bookingUrl : null,
+    }
+  } catch {
+    return { aiEnabled: false, bookingUrl: null }
+  }
+}
+
 export async function requestWorkloadIntake(
-  description: string,
-): Promise<ApiResult<IntakeResponse>> {
+  text: string,
+): Promise<ApiResult<IntakeSuccessResponse>> {
   try {
     const response = await fetch('/api/intake', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ description }),
+      body: JSON.stringify({ text }),
     })
+    const body = (await response.json().catch(() => null)) as unknown
     if (!response.ok) {
-      const err = await parseErrorBody(response)
-      return { ok: false, status: response.status, ...err }
+      const parsedErr = intakeErrorResponseSchema.safeParse(body)
+      if (parsedErr.success) {
+        return {
+          ok: false,
+          status: response.status,
+          error: parsedErr.data.message,
+          reason: parsedErr.data.reason,
+        }
+      }
+      return {
+        ok: false,
+        status: response.status,
+        error: 'Plain-English AI intake failed. Please use the manual form below.',
+      }
     }
-    const parsed = intakeResponseSchema.safeParse(await response.json())
+    const parsed = intakeSuccessResponseSchema.safeParse(body)
     if (!parsed.success) {
       return { ok: false, status: 502, error: 'Received an unexpected intake response.' }
     }

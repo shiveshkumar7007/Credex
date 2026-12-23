@@ -4,7 +4,7 @@ import type { EngineResult, Provider, PublicReportResponse, WorkloadLine } from 
 import IntakeBox from './components/IntakeBox'
 import ResultsView from './components/ResultsView'
 import WorkloadForm, { type WorkloadFormSubmitPayload } from './components/WorkloadForm'
-import { fetchPublicReport } from './lib/api'
+import { fetchPublicConfig, fetchPublicReport } from './lib/api'
 import { loadPersistedWorkloadState } from './lib/storage'
 
 function computeResultFromPayload(payload: WorkloadFormSubmitPayload): {
@@ -69,9 +69,20 @@ function App() {
   const [restrictToProviders, setRestrictToProviders] = useState<Provider[]>(
     initial.restrictToProviders,
   )
+  const [bookingUrl, setBookingUrl] = useState<string | null>(null)
   const [intakeLoad, setIntakeLoad] = useState<{ version: number; lines: WorkloadLine[] } | null>(
     null,
   )
+
+  useEffect(() => {
+    let active = true
+    void fetchPublicConfig().then((cfg) => {
+      if (active) setBookingUrl(cfg.bookingUrl)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     if (!sharedReportId) return
@@ -211,6 +222,7 @@ function App() {
                   onlyCurrentProvider={onlyCurrentProvider}
                   workload={lines ?? undefined}
                   restrictToProviders={restrictToProviders}
+                  bookingUrl={bookingUrl}
                 />
               ) : null}
             </>

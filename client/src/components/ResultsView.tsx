@@ -17,6 +17,7 @@ interface ResultsViewProps {
   workload?: WorkloadLine[] | undefined
   restrictToProviders?: Provider[] | undefined
   sharedReportId?: string | null | undefined
+  bookingUrl?: string | null | undefined
   onRunYourOwn?: (() => void) | undefined
 }
 
@@ -44,10 +45,11 @@ export default function ResultsView({
   workload,
   restrictToProviders = [],
   sharedReportId = null,
+  bookingUrl = null,
   onRunYourOwn,
 }: ResultsViewProps) {
   const [priceAlertEmail, setPriceAlertEmail] = useState('')
-  const [priceAlertSaved, setPriceAlertSaved] = useState(false)
+  const [priceAlertStatus, setPriceAlertStatus] = useState<string | null>(null)
   const [savingShare, setSavingShare] = useState(false)
   const [shareInfo, setShareInfo] = useState<{ id: string; sharePath: string } | null>(
     sharedReportId ? { id: sharedReportId, sharePath: `/r/${sharedReportId}` } : null,
@@ -58,6 +60,7 @@ export default function ResultsView({
   const [leadCompany, setLeadCompany] = useState('')
   const [leadRole, setLeadRole] = useState('')
   const [leadSpendBand, setLeadSpendBand] = useState<SpendBand | ''>('')
+  const [leadWebsite, setLeadWebsite] = useState('')
   const [leadSubmitting, setLeadSubmitting] = useState(false)
   const [leadFeedback, setLeadFeedback] = useState<{
     tone: 'ok' | 'error'
@@ -70,10 +73,37 @@ export default function ResultsView({
     '2026-12-17',
   )
 
-  function handleAlertSubmit(event: FormEvent<HTMLFormElement>): void {
+  async function handleAlertSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
-    if (!priceAlertEmail.trim()) return
-    setPriceAlertSaved(true)
+    const trimmed = priceAlertEmail.trim()
+    if (!trimmed) return
+    const reportId = await ensureSavedReportId()
+    if (!reportId) {
+      setPriceAlertStatus(
+        'Saved locally for preview (could not reach server to persist price alert).',
+      )
+      return
+    }
+    const res = await submitReportLead({
+      email: trimmed,
+      company: null,
+      role: null,
+      spendBand: null,
+      reportId,
+      intent: 'price-alert',
+      website: '',
+    })
+    if (!res.ok) {
+      setPriceAlertStatus(res.error)
+      return
+    }
+    setPriceAlertStatus(
+      res.data.duplicate
+        ? 'Price-drop alert already registered for this report.'
+        : res.data.emailStatus === 'sent'
+          ? 'Subscribed and confirmation email sent.'
+          : 'Price-drop alert saved (email delivery disabled until RESEND_API_KEY is configured).',
+    )
   }
 
   async function ensureSavedReportId(): Promise<string | null> {
@@ -135,6 +165,8 @@ export default function ResultsView({
       role: leadRole.trim() || null,
       spendBand: leadSpendBand || null,
       reportId,
+      intent: 'report',
+      website: leadWebsite,
     })
     setLeadSubmitting(false)
 
@@ -143,7 +175,12 @@ export default function ResultsView({
       return
     }
 
-    if (res.data.emailStatus === 'sent') {
+    if (res.data.duplicate) {
+      setLeadFeedback({
+        tone: 'ok',
+        message: 'Already saved for this report. Copy the share link above anytime.',
+      })
+    } else if (res.data.emailStatus === 'sent') {
       setLeadFeedback({ tone: 'ok', message: 'Saved and emailed your shareable report link.' })
     } else if (res.data.emailStatus === 'disabled') {
       setLeadFeedback({
@@ -244,17 +281,31 @@ export default function ResultsView({
                 verify multi-provider routing before changing production traffic.
               </p>
             </div>
-            <a
-              href="#book-capacity-review"
-              onClick={(event) => event.preventDefault()}
-              className="rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
-            >
-              Book a capacity review call
-            </a>
+            {bookingUrl ? (
+              <a
+                href={bookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
+              >
+                Book a capacity review call
+              </a>
+            ) : (
+              <a
+                href="#book-capacity-review"
+                onClick={(event) => event.preventDefault()}
+                className="rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
+              >
+                Book a capacity review call
+              </a>
+            )}
           </div>
-          <p className="mt-2 text-xs text-amber-200/80">
-            Placeholder scheduling link — live booking integration connects in the next milestone.
-          </p>
+          {!bookingUrl ? (
+            <p className="mt-2 text-xs text-amber-200/80">
+              Placeholder scheduling link — set <code>BOOKING_URL</code> on the server to activate
+              live booking.
+            </p>
+          ) : null}
         </section>
       ) : null}
 
@@ -280,7 +331,10 @@ export default function ResultsView({
             At your current monthly volume, switching or restructuring models saves less than $50
             per month. Want a note if provider prices drop for these models?
           </p>
-          <form onSubmit={handleAlertSubmit} className="mt-3 flex flex-wrap items-end gap-3">
+          <form
+            onSubmit={(event) => void handleAlertSubmit(event)}
+            className="mt-3 flex flex-wrap items-end gap-3"
+          >
             <div className="min-w-[240px] flex-1">
               <label
                 htmlFor="price-drop-email"
@@ -294,7 +348,7 @@ export default function ResultsView({
                 value={priceAlertEmail}
                 onChange={(event) => {
                   setPriceAlertEmail(event.target.value)
-                  setPriceAlertSaved(false)
+                  setPriceAlertStatus(null)
                 }}
                 placeholder="you@company.com"
                 className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
@@ -307,11 +361,8 @@ export default function ResultsView({
               Notify me
             </button>
           </form>
-          {priceAlertSaved ? (
-            <p className="mt-2 text-xs text-cyan-300">
-              Saved locally for preview (UI preview only — backend alert delivery is not connected
-              yet).
-            </p>
+          {priceAlertStatus ? (
+            <p className="mt-2 text-xs text-cyan-300">{priceAlertStatus}</p>
           ) : null}
         </div>
       ) : null}
@@ -524,7 +575,22 @@ export default function ResultsView({
                   className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
                 />
               </div>
+              <div aria-hidden="true" className="sr-only">
+                <label htmlFor="lead-website">Leave empty</label>
+                <input
+                  id="lead-website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={leadWebsite}
+                  onChange={(event) => setLeadWebsite(event.target.value)}
+                />
+              </div>
             </div>
+            <p className="text-[11px] text-slate-400">
+              Data notice: report estimates are stored publicly at the unguessable link; email,
+              company, and role remain private and are never included in shared URLs or OG images.
+            </p>
             <button
               type="submit"
               disabled={leadSubmitting}
