@@ -8,12 +8,12 @@ flowchart LR
   Client["React + Vite client"]
   API["Express API"]
   Shared["Shared Zod schemas"]
-  Intake["Plain-English intake route<br/>planned, server-only LLM call"]
+  Intake["Plain-English intake route<br/>POST /api/intake (AI_ENABLED gated)"]
   Engine["Deterministic cost engine<br/>implemented in shared, no LLM math"]
   Postgres[("Neon Postgres<br/>reports, leads, llm_spend, rate_limits")]
-  Report["Public report route<br/>planned, Express-injected OG meta"]
-  OG["Dynamic OG image<br/>planned"]
-  Mail["Resend email<br/>planned"]
+  Report["Public report route<br/>GET /r/:id (Express-injected OG meta)"]
+  OG["Dynamic OG image<br/>GET /api/reports/:id/og.svg"]
+  Mail["Resend email<br/>optional via RESEND_API_KEY"]
 
   Visitor --> Client
   Client -->|"manual workload or intake text"| API
@@ -33,15 +33,15 @@ flowchart LR
   Report -->|"Run yours"| Client
 ```
 
-**Implemented through Day 3 (`TokenLedger`):** React/Vite workload form (`@credex/shared` source alias, up to 20 lines, inline Zod validation, `localStorage` persistence) and results page (headline cards, per-line top-3 options, lazy-loaded SVG lever chart + text table, honest `highSavings`/`lowSavings`/`alreadyEfficient`/`large-savings` states), Express `GET /api/health` (DB-independent), `GET /api/health/db` (Neon Postgres ping with 5s pool connect timeout and idle error handler), hardened JSON parsing and security headers, non-blocking server startup if Postgres is temporarily unreachable, Drizzle ORM client and initial SQL migration (`reports`, `leads`, `llm_spend`, `rate_limits`), shared Zod schemas, search-summary pricing/tier tables across 6 providers (`21` models including lifecycle/deprecated metadata and `TODO: verify` provisional open-weight entries), and the deterministic 5-lever cost engine in `shared`. The AI plain-English intake route, report/lead API persistence endpoints, email delivery, and OG image endpoint follow on Day 4.
+**Implemented through Day 4 (`TokenLedger`):** React/Vite workload form (`@credex/shared` source alias, up to 20 lines, inline Zod validation, `localStorage` persistence, plain-English intake box with `"Inferred by AI — review:"` badges), results page (headline cards, per-line top-3 options, lazy-loaded SVG lever chart + text table, honest `highSavings`/`lowSavings`/`alreadyEfficient`/`large-savings` states, Save & share link generator, email capture form, and `/r/:id` read-only shared view with "Run your own workload" CTA), Express API endpoints (`GET /api/health`, `GET /api/health/db`, `POST /api/intake`, `POST /api/reports`, `GET /api/reports/:id`, `GET /api/reports/:id/og.svg`, `POST /api/leads`), Express HTML meta-tag injection on `GET /r/:id` with XML/HTML escaping, atomic `rate_limits` and `llm_spend` Postgres helpers, Resend email service (graceful disabled mode when `RESEND_API_KEY` is unset), hardened pool/JSON/security headers, Drizzle ORM schema + initial migration, shared Zod schemas, search-summary pricing/tier tables across 6 providers (`21` models), and the deterministic 5-lever cost engine in `shared`.
 
-## Data flow (planned)
+## Data flow
 
-1. The visitor enters a workload manually or describes it in plain English.
-2. The server validates input with shared Zod schemas. A future intake route may call an LLM on the server and return inferred fields for user review; the user must confirm them before calculation.
-3. The deterministic TypeScript cost engine in `shared` calculates estimates from the verified price table. LLM output never performs arithmetic.
-4. The server stores private lead details (`leads`) and a separately sanitized shareable report (`reports`) in Neon Postgres.
-5. A public report route (`/r/:id`) will render crawler-readable metadata injected by Express alongside a dynamic Open Graph image. Email delivery will use Resend.
+1. The visitor enters a workload manually or describes it in plain English (`POST /api/intake`).
+2. The server validates input with shared Zod schemas. When `AI_ENABLED="true"` and `OPENAI_API_KEY` is set, the intake route enforces per-IP rate limits (`rate_limits`), the atomic `$5` daily spend cap (`llm_spend`), and a `10s` timeout before returning inferred fields for mandatory user review.
+3. The deterministic TypeScript cost engine in `shared` calculates estimates from the price table (and `POST /api/reports` recomputes totals server-side rather than trusting client-supplied results). LLM output never performs arithmetic.
+4. When saving/sharing or requesting an email copy, the server stores private lead details (`leads`) separately from the sanitized shareable report (`reports`) in Neon Postgres. `GET /api/reports/:id` never joins or exposes `leads`.
+5. Public report routes (`GET /r/:id`) inject escaped `<title>`, Open Graph, and Twitter Card meta tags directly in Express pointing at the dynamic SVG card (`GET /api/reports/:id/og.svg`). SVG was chosen to avoid native raster image binaries on Windows and Render Node 22; platforms requiring PNG previews can swap in a rasterizer later. Email delivery calls the Resend REST API when `RESEND_API_KEY` is configured and otherwise reports `emailStatus: "disabled"` honestly.
 
 ## Data model (Neon Postgres + Drizzle ORM)
 
@@ -60,9 +60,9 @@ Defined in [`server/src/db/schema.ts`](server/src/db/schema.ts) and generated as
 - **Neon Postgres and Drizzle ORM (PERN stack — Postgres, Express, React, Node):** Switched from MongoDB Atlas on 2026-12-16. Neon Postgres is a real managed backend and fits this application's mixed data model: `jsonb` columns for nested `reports.workload` and `reports.result` payloads, relational `leads` referencing `reports` for funnel queries, atomic `INSERT ... ON CONFLICT DO UPDATE` counters for `llm_spend` and `rate_limits`, and versioned SQL migrations.
 - **Vitest, ESLint, and Prettier:** Automated tests and consistent static checks run from the monorepo root.
 
-## Bounded AI cost and latency (planned)
+## Bounded AI cost and latency
 
-There is no LLM route yet; `AI_ENABLED` defaults to `"false"`. The `llm_spend` table and atomic `recordDailyLlmSpend` SQL guard (`INSERT ... ON CONFLICT DO UPDATE` bounded by a `$5` default daily cap) are implemented in `server/src/db/spend.ts`. The planned intake endpoint will add an input-length cap, per-IP rate limiting via `rate_limits`, a strict output schema, and a timeout. If disabled, invalid, timed out, or over budget, it will fall back to manual entry. API keys stay server-side.
+`AI_ENABLED` defaults to `"false"` so no paid LLM call runs unless opted in. The intake endpoint (`server/src/services/intake.ts`) enforces a `10–2,000` character input cap, per-IP fixed-window rate limiting (`10/hour` via `rate_limits`), the atomic `$5` daily cap (`recordDailyLlmSpend` in `server/src/db/spend.ts`, reserving `$0.02` before the upstream call), strict Zod output validation (`intakeResponseSchema`), and a `10s` abort timeout. If disabled, rate-limited, over budget, timed out, or invalid, the API returns a structured error and the UI falls back cleanly to manual entry. API keys stay server-side.
 
 ## Scaling to 10,000 reports per day (future plan)
 

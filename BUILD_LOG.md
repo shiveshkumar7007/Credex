@@ -50,3 +50,19 @@ Drafted by the AI coding agent from git history and session events. Owner to rev
 - Replaced separate line/total rounding and `current - sum(savings)` derivation with unrounded running cost state and line-derived cent totals.
 - Separated `optimisationSavings` from `meterlineSavings`, added `restrictToProviders`, `large-savings` warning, `ProviderModelMismatchError`, and DeepSeek blended `peakShare = 35/168` pricing.
 - Hardened Postgres `Pool` timeouts/error listener, Express JSON/security headers/404/500 handlers, `render.yaml`, CI checks, and client landmarks/contrast.
+
+## Day 4 — 2026-12-23
+
+**Hours worked:** TODO: owner to fill
+**Shipped today:** Shared Day 4 API Zod schemas (`createReportRequestSchema`, `createReportResponseSchema`, `publicReportResponseSchema`, `createLeadResponseSchema`, `intakeRequestSchema`, `intakeResponseSchema`); atomic fixed-window `rate_limits` helper (`server/src/db/rate-limit.ts`); server-recomputed `reports` and `leads` store (`server/src/db/reports.ts`, PII-free public reads); dynamic XML-escaped SVG Open Graph card renderer (`server/src/services/og.ts`); optional Resend email delivery service (`server/src/services/email.ts`); rate-limited, `$5`-daily-capped, `AI_ENABLED`-gated plain-English intake service (`server/src/services/intake.ts`); Express routes (`POST /api/intake`, `POST /api/reports`, `GET /api/reports/:id`, `GET /api/reports/:id/og.svg`, `POST /api/leads`, and `GET /r/:id` meta-tag injection); client `IntakeBox` with `"Inferred by AI — review:"` badges, Save & share `/r/:id` UI, email capture form, `/r/:id` read-only shared view, Vite `/api` dev proxy; 15 new tests across server and client (`100` tests total across `27` files); and updated `PROMPTS.md`, `ARCHITECTURE.md`, `TESTS.md`, and `README.md`.
+**Learned:** Using React `key` remounting for AI-extracted form loads avoided `useEffect` state synchronization warnings; keeping dynamic OG cards as escaped SVG avoided native image binary issues on Windows and Render Node 22.
+**Stuck on:** Live OpenAI intake, Resend email delivery, Neon migration, Render deploy, and external GitHub Actions verification cannot be exercised directly from this sandbox without live credentials/outbound network access.
+**Tomorrow:** Run owner-side checks (CI green confirmation, Neon migration, Render deploy, live API smoke test with real keys, price spot-checks, 3 customer conversations) and add PNG OG rendering only if target social crawlers require raster previews.
+
+Drafted by the AI coding agent from git history and session events. Owner to review before submission.
+
+### Assumptions
+
+- Plain-English intake defaults to `AI_ENABLED=false` with `gpt-4o-mini`, `10` requests/hour per IP, `$0.02` reserved cost per call against the `$5` daily cap, and `10s` timeout.
+- Resend email delivery defaults to `disabled` when `RESEND_API_KEY` is unset and uses `onboarding@resend.dev` when `RESEND_FROM_EMAIL` is unset.
+- Shared report Open Graph images use dynamic `1200x630` SVG (`/api/reports/:id/og.svg`) rather than PNG to avoid native rendering dependencies.
