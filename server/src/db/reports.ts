@@ -7,6 +7,7 @@ import {
   reportIdSchema,
   workloadLinesSchema,
   type CreateReportRequest,
+  type EmailDeliveryStatus,
   type EngineResult,
   type LeadInput,
   type PublicReportResponse,
@@ -27,9 +28,23 @@ export const SELECT_REPORT_BY_ID_SQL = `
 `.trim()
 
 export const INSERT_LEAD_SQL = `
-  INSERT INTO leads (id, email, company, role, spend_band, report_id)
-  VALUES ($1, $2, $3, $4, $5, $6)
+  INSERT INTO leads (id, email, company, role, spend_band, report_id, intent, email_status)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')
+  ON CONFLICT (email, report_id, intent) DO NOTHING
   RETURNING id, created_at::text AS created_at
+`.trim()
+
+export const SELECT_EXISTING_LEAD_SQL = `
+  SELECT id
+  FROM leads
+  WHERE email = $1 AND report_id = $2 AND intent = $3
+  LIMIT 1
+`.trim()
+
+export const UPDATE_LEAD_EMAIL_STATUS_SQL = `
+  UPDATE leads
+  SET email_status = $2, email_sent_at = $3::timestamptz
+  WHERE id = $1
 `.trim()
 
 export interface StoredReportRow {
@@ -46,7 +61,12 @@ export interface ReportStore {
     result: EngineResult
   }>
   getReportById: (id: string) => Promise<PublicReportResponse | null>
-  createLead: (input: LeadInput) => Promise<{ id: string } | null>
+  createLead: (input: LeadInput) => Promise<{ id: string; duplicate: boolean } | null>
+  updateLeadEmailStatus: (
+    leadId: string,
+    status: EmailDeliveryStatus,
+    sentAt: Date | null,
+  ) => Promise<void>
 }
 
 function toIsoTimestamp(value: string | Date): string {
@@ -108,22 +128,43 @@ export function createReportStore(
 
     async createLead(input) {
       const parsed = leadInputSchema.parse(input)
-      const existing = await executor.query(SELECT_REPORT_BY_ID_SQL, [parsed.reportId])
-      if (!existing.rows[0]) {
+      const normalizedEmail = parsed.email.toLowerCase()
+      const existingReport = await executor.query(SELECT_REPORT_BY_ID_SQL, [parsed.reportId])
+      if (!existingReport.rows[0]) {
         return null
       }
 
       const leadId = reportIdSchema.parse(generateId())
-      await executor.query(INSERT_LEAD_SQL, [
+      const inserted = await executor.query(INSERT_LEAD_SQL, [
         leadId,
-        parsed.email,
-        parsed.company,
-        parsed.role,
-        parsed.spendBand,
+        normalizedEmail,
+        parsed.company ?? null,
+        parsed.role ?? null,
+        parsed.spendBand ?? null,
         parsed.reportId,
+        parsed.intent,
       ])
 
-      return { id: leadId }
+      const insertedRow = inserted.rows[0] as { id?: string } | undefined
+      if (insertedRow?.id) {
+        return { id: String(insertedRow.id), duplicate: false }
+      }
+
+      const existingLead = await executor.query(SELECT_EXISTING_LEAD_SQL, [
+        normalizedEmail,
+        parsed.reportId,
+        parsed.intent,
+      ])
+      const foundId = existingLead.rows[0] as { id?: string } | undefined
+      return { id: foundId?.id ? String(foundId.id) : leadId, duplicate: true }
+    },
+
+    async updateLeadEmailStatus(leadId, status, sentAt) {
+      await executor.query(UPDATE_LEAD_EMAIL_STATUS_SQL, [
+        leadId,
+        status,
+        sentAt ? sentAt.toISOString() : null,
+      ])
     },
   }
 }

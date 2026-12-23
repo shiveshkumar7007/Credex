@@ -1,5 +1,14 @@
 import type { EngineResult, WorkloadLine } from '@credex/shared'
-import { date, integer, jsonb, numeric, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import {
+  date,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 
 export const reports = pgTable('reports', {
   id: text('id').primaryKey(),
@@ -8,17 +17,26 @@ export const reports = pgTable('reports', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
-export const leads = pgTable('leads', {
-  id: text('id').primaryKey(),
-  email: text('email').notNull(),
-  company: text('company'),
-  role: text('role'),
-  spendBand: text('spend_band'),
-  reportId: text('report_id')
-    .notNull()
-    .references(() => reports.id, { onDelete: 'cascade' }),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-})
+export const leads = pgTable(
+  'leads',
+  {
+    id: text('id').primaryKey(),
+    email: text('email').notNull(),
+    company: text('company'),
+    role: text('role'),
+    spendBand: text('spend_band'),
+    reportId: text('report_id')
+      .notNull()
+      .references(() => reports.id, { onDelete: 'cascade' }),
+    intent: text('intent').notNull().default('report'),
+    emailStatus: text('email_status').notNull().default('pending'),
+    emailSentAt: timestamp('email_sent_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('leads_email_report_intent_idx').on(table.email, table.reportId, table.intent),
+  ],
+)
 
 export const llmSpend = pgTable('llm_spend', {
   day: date('day', { mode: 'string' }).primaryKey(),
