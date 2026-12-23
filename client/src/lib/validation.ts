@@ -112,6 +112,11 @@ export function validateDraftLines(drafts: readonly DraftWorkloadLine[]): Valida
       errors.modelId = 'Select a model from the catalog.'
     }
 
+    const cacheHitOverrideRaw = draft.cacheHitRatePercent?.trim()
+    const maxLatencyRaw = draft.maxLatencyMs?.trim()
+    const requiredContextRaw = draft.requiredContextTokens?.trim()
+    const monthlyGrowthRaw = draft.monthlyGrowthPercent?.trim()
+
     const candidate = {
       provider: draft.provider,
       modelId: draft.modelId,
@@ -135,6 +140,21 @@ export function validateDraftLines(drafts: readonly DraftWorkloadLine[]): Valida
         repeatedPrefixShare: false,
         batchableShare: false,
       },
+      ...(draft.name?.trim() ? { name: draft.name.trim() } : {}),
+      ...(draft.purpose?.trim() ? { purpose: draft.purpose.trim() } : {}),
+      ...(draft.category ? { category: draft.category } : {}),
+      ...(cacheHitOverrideRaw ? { cacheHitRateOverride: Number(cacheHitOverrideRaw) / 100 } : {}),
+      ...(maxLatencyRaw ? { maxLatencyMs: Number(maxLatencyRaw) } : {}),
+      ...(requiredContextRaw ? { requiredContextTokens: Number(requiredContextRaw) } : {}),
+      ...(draft.requiresStructuredOutput ? { requiresStructuredOutput: true } : {}),
+      ...(draft.requiresFunctionCalling ? { requiresFunctionCalling: true } : {}),
+      ...(draft.requiresReasoning ? { requiresReasoning: true } : {}),
+      ...(draft.requiresStreaming ? { requiresStreaming: true } : {}),
+      ...(draft.requiresMultimodal ? { requiresMultimodal: true } : {}),
+      ...(draft.dataResidency && draft.dataResidency !== 'any'
+        ? { dataResidency: draft.dataResidency }
+        : {}),
+      ...(monthlyGrowthRaw ? { monthlyGrowthRate: Number(monthlyGrowthRaw) / 100 } : {}),
     }
 
     const parsed = workloadLineSchema.safeParse(candidate)

@@ -1,10 +1,13 @@
 import { modelPricing } from '@credex/shared'
 import type {
+  DataResidencyRequirement,
   ModelLifecycleStatus,
   ModelPricing,
+  OptimizationPriority,
   Provider,
   QualityRequirement,
   TaskType,
+  WorkloadCategory,
   WorkloadLine,
 } from '@credex/shared'
 
@@ -20,6 +23,20 @@ export interface DraftWorkloadLine {
   repeatedPrefixPercent: string
   batchablePercent: string
   inferred?: WorkloadLine['inferred'] | undefined
+  // Optional advanced workload intelligence fields
+  name?: string | undefined
+  purpose?: string | undefined
+  category?: WorkloadCategory | '' | undefined
+  cacheHitRatePercent?: string | undefined
+  maxLatencyMs?: string | undefined
+  requiredContextTokens?: string | undefined
+  requiresStructuredOutput?: boolean | undefined
+  requiresFunctionCalling?: boolean | undefined
+  requiresReasoning?: boolean | undefined
+  requiresStreaming?: boolean | undefined
+  requiresMultimodal?: boolean | undefined
+  dataResidency?: DataResidencyRequirement | undefined
+  monthlyGrowthPercent?: string | undefined
 }
 
 export const PROVIDER_OPTIONS: ReadonlyArray<{ value: Provider; label: string }> = [
@@ -29,6 +46,50 @@ export const PROVIDER_OPTIONS: ReadonlyArray<{ value: Provider; label: string }>
   { value: 'mistral', label: 'Mistral AI' },
   { value: 'deepseek', label: 'DeepSeek' },
   { value: 'groq', label: 'Groq (Hosted Open-Weight)' },
+  { value: 'together', label: 'Together AI (Multi-Host)' },
+  { value: 'fireworks', label: 'Fireworks AI (Multi-Host)' },
+  { value: 'xai', label: 'xAI (Grok)' },
+  { value: 'cohere', label: 'Cohere (Command / Embed / Rerank)' },
+]
+
+export const WORKLOAD_CATEGORY_OPTIONS: ReadonlyArray<{ value: WorkloadCategory; label: string }> =
+  [
+    { value: 'general-chat', label: 'General chat' },
+    { value: 'customer-support', label: 'Customer support' },
+    { value: 'classification', label: 'Classification' },
+    { value: 'information-extraction', label: 'Information extraction' },
+    { value: 'summarization', label: 'Summarization' },
+    { value: 'code-generation', label: 'Code generation' },
+    { value: 'code-review', label: 'Code review' },
+    { value: 'rag', label: 'Retrieval-augmented generation (RAG)' },
+    { value: 'document-processing', label: 'Document processing' },
+    { value: 'embeddings', label: 'Embeddings' },
+    { value: 'reranking', label: 'Reranking' },
+    { value: 'agentic-workflows', label: 'Agentic workflows' },
+    { value: 'tool-using-agents', label: 'Tool-using agents' },
+    { value: 'multimodal', label: 'Multimodal workloads' },
+    { value: 'batch-processing', label: 'Batch processing' },
+  ]
+
+export const DATA_RESIDENCY_OPTIONS: ReadonlyArray<{
+  value: DataResidencyRequirement
+  label: string
+}> = [
+  { value: 'any', label: 'No regional restriction (global)' },
+  { value: 'us-only', label: 'US-only data residency' },
+  { value: 'eu-only', label: 'EU-only data residency' },
+]
+
+export const OPTIMIZATION_PRIORITY_OPTIONS: ReadonlyArray<{
+  value: OptimizationPriority
+  label: string
+}> = [
+  { value: 'lowest-cost', label: 'Lowest cost' },
+  { value: 'balanced', label: 'Balanced (cost, quality & latency)' },
+  { value: 'highest-quality', label: 'Highest quality' },
+  { value: 'lowest-latency', label: 'Lowest latency' },
+  { value: 'data-residency', label: 'Data residency match' },
+  { value: 'operational-simplicity', label: 'Operational simplicity' },
 ]
 
 export const TASK_TYPE_OPTIONS: ReadonlyArray<{
@@ -195,5 +256,30 @@ export function workloadLineToDraft(line: WorkloadLine): DraftWorkloadLine {
     repeatedPrefixPercent: String(Math.round(line.repeatedPrefixShare * 10000) / 100),
     batchablePercent: String(Math.round(line.batchableShare * 10000) / 100),
     inferred: { ...line.inferred },
+    ...(line.name !== undefined ? { name: line.name } : {}),
+    ...(line.purpose !== undefined ? { purpose: line.purpose } : {}),
+    ...(line.category !== undefined ? { category: line.category } : {}),
+    ...(line.cacheHitRateOverride !== undefined
+      ? { cacheHitRatePercent: String(Math.round(line.cacheHitRateOverride * 10000) / 100) }
+      : {}),
+    ...(line.maxLatencyMs !== undefined ? { maxLatencyMs: String(line.maxLatencyMs) } : {}),
+    ...(line.requiredContextTokens !== undefined
+      ? { requiredContextTokens: String(line.requiredContextTokens) }
+      : {}),
+    ...(line.requiresStructuredOutput !== undefined
+      ? { requiresStructuredOutput: line.requiresStructuredOutput }
+      : {}),
+    ...(line.requiresFunctionCalling !== undefined
+      ? { requiresFunctionCalling: line.requiresFunctionCalling }
+      : {}),
+    ...(line.requiresReasoning !== undefined ? { requiresReasoning: line.requiresReasoning } : {}),
+    ...(line.requiresStreaming !== undefined ? { requiresStreaming: line.requiresStreaming } : {}),
+    ...(line.requiresMultimodal !== undefined
+      ? { requiresMultimodal: line.requiresMultimodal }
+      : {}),
+    ...(line.dataResidency !== undefined ? { dataResidency: line.dataResidency } : {}),
+    ...(line.monthlyGrowthRate !== undefined
+      ? { monthlyGrowthPercent: String(Math.round(line.monthlyGrowthRate * 10000) / 100) }
+      : {}),
   }
 }

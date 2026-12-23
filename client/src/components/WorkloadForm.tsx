@@ -1,11 +1,20 @@
 import { useState, type FormEvent } from 'react'
-import { modelPricing } from '@credex/shared'
-import type { Provider, QualityRequirement, TaskType, WorkloadLine } from '@credex/shared'
+import { WORKLOAD_CATEGORY_TO_TASK_TYPE, modelPricing } from '@credex/shared'
+import type {
+  DataResidencyRequirement,
+  Provider,
+  QualityRequirement,
+  TaskType,
+  WorkloadCategory,
+  WorkloadLine,
+} from '@credex/shared'
 import {
+  DATA_RESIDENCY_OPTIONS,
   EXAMPLE_WORKLOAD,
   PROVIDER_OPTIONS,
   QUALITY_REQUIREMENT_OPTIONS,
   TASK_TYPE_OPTIONS,
+  WORKLOAD_CATEGORY_OPTIONS,
   createDefaultDraftLine,
   getDefaultModelForProvider,
   getLifecycleBadgeLabel,
@@ -403,6 +412,14 @@ export default function WorkloadForm({ onCalculate, onReset, initialLines }: Wor
                       {selectedModel
                         ? `$${selectedModel.standard.inputPerMillion}/1M in · $${selectedModel.standard.outputPerMillion}/1M out${
                             selectedModel.hasPeakOffPeak ? ' (off-peak; engine blends peak)' : ''
+                          }${
+                            selectedModel.catalog
+                              ? ` · ${selectedModel.catalog.creator} → ${selectedModel.provider}${
+                                  selectedModel.catalog.contextWindowTokens
+                                    ? ` · ${Math.round(selectedModel.catalog.contextWindowTokens / 1000)}K ctx`
+                                    : ''
+                                }`
+                              : ''
                           }`
                         : 'Select your current production model.'}
                     </p>
@@ -696,6 +713,192 @@ export default function WorkloadForm({ onCalculate, onReset, initialLines }: Wor
                     ) : null}
                   </div>
                 </div>
+
+                {/* Progressive-disclosure advanced workload intelligence */}
+                <details className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-secondary)]">
+                  <summary className="cursor-pointer list-none px-3.5 py-2.5 text-xs font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-bg-tertiary)]">
+                    Advanced requirements (optional: category, latency, residency, capabilities,
+                    growth)
+                  </summary>
+                  <div className="space-y-3 border-t border-[var(--color-border)] bg-white p-3.5">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div>
+                        <label
+                          htmlFor={`${prefix}-name`}
+                          className="mb-1 block text-[11px] font-semibold text-[var(--color-text-primary)]"
+                        >
+                          Workload name
+                        </label>
+                        <input
+                          id={`${prefix}-name`}
+                          type="text"
+                          value={line.name ?? ''}
+                          onChange={(event) => updateDraft(line.id, { name: event.target.value })}
+                          placeholder="e.g. Support chatbot"
+                          className="tl-input min-h-[34px] py-1 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`${prefix}-category`}
+                          className="mb-1 block text-[11px] font-semibold text-[var(--color-text-primary)]"
+                        >
+                          Granular category
+                        </label>
+                        <select
+                          id={`${prefix}-category`}
+                          value={line.category ?? ''}
+                          onChange={(event) => {
+                            const nextCategory = event.target.value as WorkloadCategory | ''
+                            updateDraft(line.id, {
+                              category: nextCategory,
+                              ...(nextCategory
+                                ? { taskType: WORKLOAD_CATEGORY_TO_TASK_TYPE[nextCategory] }
+                                : {}),
+                            })
+                          }}
+                          className="tl-input min-h-[34px] py-1 text-xs"
+                        >
+                          <option value="">Use task type default</option>
+                          {WORKLOAD_CATEGORY_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`${prefix}-residency`}
+                          className="mb-1 block text-[11px] font-semibold text-[var(--color-text-primary)]"
+                        >
+                          Data residency
+                        </label>
+                        <select
+                          id={`${prefix}-residency`}
+                          value={line.dataResidency ?? 'any'}
+                          onChange={(event) =>
+                            updateDraft(line.id, {
+                              dataResidency: event.target.value as DataResidencyRequirement,
+                            })
+                          }
+                          className="tl-input min-h-[34px] py-1 text-xs"
+                        >
+                          {DATA_RESIDENCY_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-4">
+                      <div>
+                        <label
+                          htmlFor={`${prefix}-hit-rate`}
+                          className="mb-1 block text-[11px] font-semibold text-[var(--color-text-primary)]"
+                        >
+                          Cache hit rate (%)
+                        </label>
+                        <input
+                          id={`${prefix}-hit-rate`}
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={line.cacheHitRatePercent ?? ''}
+                          onChange={(event) =>
+                            updateDraft(line.id, { cacheHitRatePercent: event.target.value })
+                          }
+                          placeholder="Default 80"
+                          className="tl-input min-h-[34px] py-1 text-xs tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`${prefix}-latency`}
+                          className="mb-1 block text-[11px] font-semibold text-[var(--color-text-primary)]"
+                        >
+                          Max latency (ms)
+                        </label>
+                        <input
+                          id={`${prefix}-latency`}
+                          type="number"
+                          min={50}
+                          value={line.maxLatencyMs ?? ''}
+                          onChange={(event) =>
+                            updateDraft(line.id, { maxLatencyMs: event.target.value })
+                          }
+                          placeholder="e.g. 2000"
+                          className="tl-input min-h-[34px] py-1 text-xs tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`${prefix}-context`}
+                          className="mb-1 block text-[11px] font-semibold text-[var(--color-text-primary)]"
+                        >
+                          Min context (tokens)
+                        </label>
+                        <input
+                          id={`${prefix}-context`}
+                          type="number"
+                          min={0}
+                          value={line.requiredContextTokens ?? ''}
+                          onChange={(event) =>
+                            updateDraft(line.id, { requiredContextTokens: event.target.value })
+                          }
+                          placeholder="e.g. 128000"
+                          className="tl-input min-h-[34px] py-1 text-xs tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`${prefix}-growth`}
+                          className="mb-1 block text-[11px] font-semibold text-[var(--color-text-primary)]"
+                        >
+                          Monthly growth (%)
+                        </label>
+                        <input
+                          id={`${prefix}-growth`}
+                          type="number"
+                          min={-90}
+                          max={500}
+                          value={line.monthlyGrowthPercent ?? ''}
+                          onChange={(event) =>
+                            updateDraft(line.id, { monthlyGrowthPercent: event.target.value })
+                          }
+                          placeholder="Default 8"
+                          className="tl-input min-h-[34px] py-1 text-xs tabular-nums"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-4 pt-1 text-xs text-[var(--color-text-primary)]">
+                      {(
+                        [
+                          ['requiresStructuredOutput', 'Structured JSON'],
+                          ['requiresFunctionCalling', 'Function / tool calling'],
+                          ['requiresReasoning', 'Reasoning'],
+                          ['requiresStreaming', 'Streaming'],
+                          ['requiresMultimodal', 'Multimodal'],
+                        ] as const
+                      ).map(([field, label]) => (
+                        <label key={field} className="flex cursor-pointer items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(line[field])}
+                            onChange={(event) =>
+                              updateDraft(line.id, { [field]: event.target.checked })
+                            }
+                            className="size-3.5 accent-[#192019]"
+                          />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </details>
               </div>
             </fieldset>
           )

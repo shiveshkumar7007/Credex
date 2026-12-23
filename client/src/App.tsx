@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { DEFAULT_ENGINE_CONFIG, calculateEngine, modelPricing } from '@credex/shared'
 import type { EngineResult, Provider, PublicReportResponse, WorkloadLine } from '@credex/shared'
 import { BrandMark, LayersIcon } from './components/Icons'
+import CatalogBrowser from './components/CatalogBrowser'
 import IntakeBox from './components/IntakeBox'
 import ResultsView from './components/ResultsView'
 import WorkloadForm, { type WorkloadFormSubmitPayload } from './components/WorkloadForm'
@@ -256,7 +257,7 @@ function App() {
           </div>
         ) : (
           <div className="space-y-10">
-            <section className="border-b border-[var(--color-border)] pb-8">
+            <section className="no-print border-b border-[var(--color-border)] pb-8">
               <div className="max-w-2xl space-y-3">
                 <span className="tl-badge tl-badge-lime">
                   <LayersIcon className="size-3.5" />
@@ -301,9 +302,13 @@ function App() {
               </dl>
             </section>
 
-            <IntakeBox onExtracted={(extracted) => handleIntakeExtracted(extracted)} />
+            <div className="no-print">
+              <IntakeBox onExtracted={(extracted) => handleIntakeExtracted(extracted)} />
+            </div>
 
-            <section aria-labelledby="workload-heading" className="space-y-4">
+            <CatalogBrowser />
+
+            <section aria-labelledby="workload-heading" className="no-print space-y-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex items-baseline gap-2.5">
                   <span className="text-xs font-semibold tabular-nums text-[var(--color-lime-ink)]">

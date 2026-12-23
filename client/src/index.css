@@ -290,3 +290,23 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  .tl-card,
+  .tl-panel {
+    background-color: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  article,
+  section {
+    break-inside: avoid;
+  }
+}

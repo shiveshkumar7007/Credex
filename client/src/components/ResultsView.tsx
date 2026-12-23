@@ -19,6 +19,7 @@ import {
 } from './Icons'
 
 const LeverChart = lazy(() => import('./LeverChart'))
+const DecisionSections = lazy(() => import('./DecisionSections'))
 
 interface ResultsViewProps {
   result: EngineResult
@@ -77,6 +78,7 @@ export default function ResultsView({
     message: string
   } | null>(null)
 
+  const providerCount = new Set(modelPricing.map((model) => model.provider)).size
   const latestCheckedDate = modelPricing.reduce(
     (latest, model) =>
       model.standard.source.checkedOn > latest ? model.standard.source.checkedOn : latest,
@@ -236,17 +238,22 @@ export default function ResultsView({
           <p className="text-xs text-[var(--color-text-secondary)]">
             {onlyCurrentProvider
               ? 'Restricted to current provider(s)'
-              : 'Evaluating all 6 providers'}{' '}
+              : `Evaluating verified models across ${providerCount} providers`}{' '}
             · Calculated deterministically from active catalog rates
           </p>
         </div>
 
-        {sharedReportId && onRunYourOwn ? (
-          <button type="button" onClick={onRunYourOwn} className="tl-btn-primary">
-            Run your own workload
-            <ArrowRightIcon className="size-4" />
+        <div className="no-print flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => window.print()} className="tl-btn-secondary">
+            Print / Save PDF
           </button>
-        ) : null}
+          {sharedReportId && onRunYourOwn ? (
+            <button type="button" onClick={onRunYourOwn} className="tl-btn-primary">
+              Run your own workload
+              <ArrowRightIcon className="size-4" />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {sharedReportId ? (
@@ -558,6 +565,19 @@ export default function ResultsView({
                             <p className="mt-1 text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
                               {option.tradeOff}
                             </p>
+                            {option.paretoOptimal || option.hostingProvider ? (
+                              <div className="mt-2 flex flex-wrap gap-1">
+                                {option.paretoOptimal ? (
+                                  <span className="tl-badge tl-badge-lime">Pareto-optimal</span>
+                                ) : null}
+                                {option.hostingProvider ? (
+                                  <span className="tl-badge">
+                                    {option.creator ?? option.hostingProvider} →{' '}
+                                    {option.hostingProvider}
+                                  </span>
+                                ) : null}
+                              </div>
+                            ) : null}
                           </div>
                         )
                       })}
@@ -570,11 +590,28 @@ export default function ResultsView({
         })}
       </div>
 
+      {/* Decision-grade scenarios, forecast & 12-section report */}
+      {workload && workload.length > 0 ? (
+        <Suspense
+          fallback={
+            <div className="tl-panel p-5 text-center text-xs text-[var(--color-text-secondary)]">
+              Loading scenarios, forecast, and engineering report...
+            </div>
+          }
+        >
+          <DecisionSections
+            workload={workload}
+            result={result}
+            restrictToProviders={restrictToProviders}
+          />
+        </Suspense>
+      ) : null}
+
       {/* Save, share & email capture (shown strictly AFTER results) */}
       {!sharedReportId && workload && workload.length > 0 ? (
         <section
           aria-labelledby="share-email-heading"
-          className="tl-card grid gap-6 p-5 sm:p-6 lg:grid-cols-2"
+          className="tl-card no-print grid gap-6 p-5 sm:p-6 lg:grid-cols-2"
         >
           <div className="space-y-3">
             <div className="flex items-center gap-2">
