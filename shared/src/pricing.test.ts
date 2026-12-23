@@ -109,10 +109,21 @@ describe('pricing catalog', () => {
     }
   })
 
-  it('covers all six providers directly in modelPricing including Groq Llama models', () => {
+  it('covers all six required providers plus expanded multi-host/specialist providers', () => {
     const coveredProviders = new Set(modelPricing.map((model) => model.provider))
     expect(coveredProviders).toEqual(
-      new Set(['openai', 'anthropic', 'google', 'mistral', 'deepseek', 'groq']),
+      new Set([
+        'openai',
+        'anthropic',
+        'google',
+        'mistral',
+        'deepseek',
+        'groq',
+        'together',
+        'fireworks',
+        'xai',
+        'cohere',
+      ]),
     )
 
     const groqLine: WorkloadLine = {

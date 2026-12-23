@@ -27,6 +27,17 @@ describe('model tiers', () => {
       'qwen/qwen3.8-27b',
       'openai/gpt-oss-120b',
       'openai/gpt-oss-20b',
+      'deepseek-ai/DeepSeek-V4.1-Flash',
+      'Qwen/Qwen4-Max',
+      'Qwen/Qwen3.5-9B',
+      'accounts/fireworks/models/deepseek-v4-1-flash',
+      'grok-4.7',
+      'grok-4.5',
+      'grok-4.3',
+      'command-a-03-2025',
+      'command-r-08-2024',
+      'embed-5-fast',
+      'rerank-5-fast',
     ])
 
     for (const model of modelPricing) {
@@ -45,7 +56,7 @@ describe('model tiers', () => {
         expect(trimmedPath.length).toBeGreaterThan(1)
         expect(trimmedPath).not.toMatch(/\/models$/)
         expect(trimmedPath).not.toMatch(/\/pricing$/)
-        expect(placement.checkedOn).toBe('2026-12-17')
+        expect(['2026-12-17', '2026-12-23']).toContain(placement.checkedOn)
         expect(placement.judgmentNote.length).toBeGreaterThan(0)
 
         if (placement.sourceStatus === 'todo-verify' || /TODO:/i.test(placement.judgmentNote)) {

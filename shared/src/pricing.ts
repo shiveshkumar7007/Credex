@@ -1,8 +1,24 @@
+import {
+  existingModelMetadata,
+  expandedModelPricing,
+  type ModelCatalogMetadata,
+} from './catalog-extensions.js'
 import type { Provider } from './workload.js'
+
+export const PRICING_CATALOG_VERSION = '2026-12-23.v2'
 
 export type PricedProvider = Extract<
   Provider,
-  'openai' | 'anthropic' | 'google' | 'mistral' | 'deepseek' | 'groq'
+  | 'openai'
+  | 'anthropic'
+  | 'google'
+  | 'mistral'
+  | 'deepseek'
+  | 'groq'
+  | 'together'
+  | 'fireworks'
+  | 'xai'
+  | 'cohere'
 >
 
 export interface PriceSource {
@@ -65,6 +81,10 @@ export interface ModelPricing {
   deprecationNote?: string
   deprecationSource?: PriceSource
   pricingNote?: string
+  effectiveFrom?: string
+  effectiveUntil?: string
+  retirementDate?: string
+  catalog?: ModelCatalogMetadata
   scheduledChanges?: ScheduledPriceChange[]
   standard: TokenPrice
   promptCache?: PromptCachePrice
@@ -88,7 +108,7 @@ const groqPricingUrl = 'https://groq.com/pricing'
 const groqModelsUrl = 'https://console.groq.com/docs/models'
 const groqBatchUrl = 'https://console.groq.com/docs/batch'
 
-export const modelPricing = [
+export const baseModelPricing = [
   {
     provider: 'openai',
     modelId: 'gpt-6.3-astra',
@@ -756,3 +776,178 @@ export const modelPricing = [
     },
   },
 ] satisfies readonly ModelPricing[]
+
+export const modelPricing: readonly ModelPricing[] = [
+  ...baseModelPricing.map((model) => {
+    const metadata = existingModelMetadata[model.modelId]
+    return metadata ? { ...model, catalog: metadata } : { ...model }
+  }),
+  ...expandedModelPricing,
+]
+
+export interface PricingEvidenceRecord {
+  provider: PricedProvider
+  creator: string
+  modelId: string
+  displayName: string
+  field: string
+  value: number | null
+  unit: string
+  currency: 'USD'
+  sourceUrls: string[]
+  checkedOn: string
+  effectiveFrom: string | null
+  effectiveUntil: string | null
+  verificationStatus: 'verified' | 'search-summary' | 'provisional-todo'
+  conditions: string
+}
+
+export interface PricingSnapshot {
+  version: string
+  asOfDate: string
+  capturedAt: string
+  modelCount: number
+  providerCount: number
+  verifiedCount: number
+  unverifiedCount: number
+  records: PricingEvidenceRecord[]
+}
+
+export function getPricingEvidenceRecords(
+  catalog: readonly ModelPricing[] = modelPricing,
+): PricingEvidenceRecord[] {
+  const records: PricingEvidenceRecord[] = []
+
+  for (const model of catalog) {
+    const creator = model.catalog?.creator ?? model.provider
+    const verificationStatus =
+      model.catalog?.verificationStatus ??
+      (model.pricingVerified === false ? 'provisional-todo' : 'search-summary')
+    const baseConditions = [
+      model.lifecycleStatus !== 'active' ? `Lifecycle: ${model.lifecycleStatus}` : 'Active',
+      model.pricingNote ?? '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+
+    records.push({
+      provider: model.provider,
+      creator,
+      modelId: model.modelId,
+      displayName: model.displayName,
+      field: 'standard.inputPerMillion',
+      value: model.standard.inputPerMillion,
+      unit: 'USD / 1M tokens',
+      currency: 'USD',
+      sourceUrls: model.standard.source.sourceUrls,
+      checkedOn: model.standard.source.checkedOn,
+      effectiveFrom: model.effectiveFrom ?? null,
+      effectiveUntil: model.effectiveUntil ?? null,
+      verificationStatus,
+      conditions: baseConditions,
+    })
+    records.push({
+      provider: model.provider,
+      creator,
+      modelId: model.modelId,
+      displayName: model.displayName,
+      field: 'standard.outputPerMillion',
+      value: model.standard.outputPerMillion,
+      unit: 'USD / 1M tokens',
+      currency: 'USD',
+      sourceUrls: model.standard.source.sourceUrls,
+      checkedOn: model.standard.source.checkedOn,
+      effectiveFrom: model.effectiveFrom ?? null,
+      effectiveUntil: model.effectiveUntil ?? null,
+      verificationStatus,
+      conditions:
+        model.catalog?.billingMode === 'input-only'
+          ? `Input-only billing (output not billed) · ${baseConditions}`
+          : baseConditions,
+    })
+
+    if (model.promptCache) {
+      records.push({
+        provider: model.provider,
+        creator,
+        modelId: model.modelId,
+        displayName: model.displayName,
+        field: 'promptCache.readPerMillion',
+        value: model.promptCache.readPerMillion,
+        unit: 'USD / 1M tokens',
+        currency: 'USD',
+        sourceUrls: model.promptCache.source.sourceUrls,
+        checkedOn: model.promptCache.source.checkedOn,
+        effectiveFrom: model.effectiveFrom ?? null,
+        effectiveUntil: model.effectiveUntil ?? null,
+        verificationStatus,
+        conditions:
+          model.promptCache.writePerMillion !== null
+            ? `Write: $${model.promptCache.writePerMillion}/1M (TTL ${model.promptCache.writeTtlMinutes ?? 'n/a'}m)`
+            : 'No separate cache write surcharge',
+      })
+    }
+
+    if (model.batch) {
+      records.push({
+        provider: model.provider,
+        creator,
+        modelId: model.modelId,
+        displayName: model.displayName,
+        field: 'batch.inputOutputPerMillion',
+        value: model.batch.discountFraction,
+        unit: 'discount fraction',
+        currency: 'USD',
+        sourceUrls: model.batch.source.sourceUrls,
+        checkedOn: model.batch.source.checkedOn,
+        effectiveFrom: model.effectiveFrom ?? null,
+        effectiveUntil: model.effectiveUntil ?? null,
+        verificationStatus,
+        conditions: `Batch $${model.batch.inputPerMillion}/$${model.batch.outputPerMillion} per 1M (${model.stacksBatchWithCaching ? 'stacks with caching' : 'non-stacking with caching'})`,
+      })
+    }
+  }
+
+  return records
+}
+
+export function createPricingSnapshot(
+  asOfDate: string = new Date().toISOString().slice(0, 10),
+  catalog: readonly ModelPricing[] = modelPricing,
+): PricingSnapshot {
+  const providerCount = new Set(catalog.map((model) => model.provider)).size
+  const unverifiedCount = catalog.filter((model) => model.pricingVerified === false).length
+  return {
+    version: PRICING_CATALOG_VERSION,
+    asOfDate,
+    capturedAt: new Date().toISOString(),
+    modelCount: catalog.length,
+    providerCount,
+    verifiedCount: catalog.length - unverifiedCount,
+    unverifiedCount,
+    records: getPricingEvidenceRecords(catalog),
+  }
+}
+
+export function getDeploymentsForModelFamily(
+  modelFamily: string,
+  creator?: string,
+): ModelPricing[] {
+  return modelPricing.filter(
+    (model) =>
+      model.catalog?.modelFamily === modelFamily &&
+      (!creator || model.catalog?.creator === creator),
+  )
+}
+
+export type {
+  DeploymentType,
+  LatencyClass,
+  ModelCapabilities,
+  ModelCatalogMetadata,
+  ModelCreator,
+  ModelModality,
+  PricingVerificationStatus,
+  RegionalMultiplier,
+  ServiceTierRates,
+} from './catalog-extensions.js'

@@ -156,6 +156,83 @@ export const modelTierPlacements: Readonly<Record<ModelId, TaskTierMap>> = {
     'TODO: verify source — active 20B MoE replacement for Llama 3.1 8B; page not opened directly, small tier.',
     'todo-verify',
   ),
+  'deepseek-ai/DeepSeek-V4.1-Flash': createPlacement(
+    'mid',
+    'https://docs.together.ai/docs/serverless-models',
+    'TODO: verify source — Together AI serverless deployment of DeepSeek-V4.1-Flash; page not opened directly, judgment places at mid matching direct endpoint.',
+    'todo-verify',
+    '2026-12-23',
+  ),
+  'Qwen/Qwen4-Max': createPlacement(
+    'frontier',
+    'https://docs.together.ai/docs/serverless-models',
+    'TODO: verify source — Together AI serverless deployment of Qwen 4 Max; page not opened directly, judgment places at frontier.',
+    'todo-verify',
+    '2026-12-23',
+  ),
+  'Qwen/Qwen3.5-9B': createPlacement(
+    'small',
+    'https://docs.together.ai/docs/serverless-models',
+    'TODO: verify source — Together AI serverless deployment of Qwen 3.5 9B; page not opened directly, judgment places at small.',
+    'todo-verify',
+    '2026-12-23',
+  ),
+  'accounts/fireworks/models/deepseek-v4-1-flash': createPlacement(
+    'mid',
+    'https://api-docs.deepseek.com/news',
+    'TODO: verify source — Fireworks AI serverless deployment of DeepSeek-V4.1-Flash; cites upstream DeepSeek model news pending direct Fireworks model-card verification.',
+    'todo-verify',
+    '2026-12-23',
+  ),
+  'grok-4.7': createPlacement(
+    'frontier',
+    'https://docs.x.ai/docs/models/grok-4.7',
+    'TODO: verify source — xAI Grok 4.7 flagship; page not opened directly, judgment places at frontier.',
+    'todo-verify',
+    '2026-12-23',
+  ),
+  'grok-4.5': createPlacement(
+    'mid',
+    'https://docs.x.ai/docs/models/grok-4.5',
+    'TODO: verify source — xAI Grok 4.5; page not opened directly, judgment places at mid.',
+    'todo-verify',
+    '2026-12-23',
+  ),
+  'grok-4.3': createPlacement(
+    'mid',
+    'https://docs.x.ai/docs/models/grok-4.3',
+    'TODO: verify source — xAI Grok 4.3; page not opened directly, judgment places at mid.',
+    'todo-verify',
+    '2026-12-23',
+  ),
+  'command-a-03-2025': createPlacement(
+    'frontier',
+    'https://cohere.com/command',
+    'TODO: verify source — Cohere Command A flagship; page not opened directly, judgment places at frontier.',
+    'todo-verify',
+    '2026-12-23',
+  ),
+  'command-r-08-2024': createPlacement(
+    'small',
+    'https://cohere.com/command',
+    'TODO: verify source — Cohere Command R (08-2024); page not opened directly, judgment places at small.',
+    'todo-verify',
+    '2026-12-23',
+  ),
+  'embed-5-fast': createPlacement(
+    'small',
+    'https://cohere.com/embed',
+    'TODO: verify source — Specialist embedding model (non-generative); excluded from generative task recommendations via capability filter.',
+    'todo-verify',
+    '2026-12-23',
+  ),
+  'rerank-5-fast': createPlacement(
+    'small',
+    'https://cohere.com/rerank',
+    'TODO: verify source — Specialist reranking model (non-generative); excluded from generative task recommendations via capability filter.',
+    'todo-verify',
+    '2026-12-23',
+  ),
 }
 
 export function getModelTier(modelId: ModelId, taskType: TaskType): ModelTierPlacement {
@@ -194,6 +271,7 @@ function createPlacement(
   sourceUrl: string,
   judgmentNote: string,
   sourceStatus: TierSourceStatus = 'search-grounded',
+  overrideCheckedOn: string = checkedOn,
 ): TaskTierMap {
   return Object.fromEntries(
     taskTypes.map((taskType) => [
@@ -202,7 +280,7 @@ function createPlacement(
         tier,
         sourceUrl,
         sourceStatus,
-        checkedOn,
+        checkedOn: overrideCheckedOn,
         judgmentNote,
       },
     ]),
